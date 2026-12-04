@@ -1,32 +1,14 @@
 """Medya servisi ve API testleri."""
 
-import io
-import random
-
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
 from sqlalchemy.orm import Session
 
+from _helpers import make_png
 from app.core import config
 from app.core.errors import ValidationError
-from app.main import app
 from app.services.media import save_upload
-from app.storage import get_storage
 from app.storage.local import LocalStorage
-
-
-def make_png(size: tuple[int, int] = (800, 600), unique: bool = True) -> bytes:
-    """Benzersiz PNG üretir; ``unique=False`` sabit içerik verir."""
-
-    color = (
-        (random.randint(0, 255), random.randint(0, 255), random.randint(0, 255))
-        if unique
-        else (200, 50, 50)
-    )
-    buffer = io.BytesIO()
-    Image.new("RGB", size, color).save(buffer, format="PNG")
-    return buffer.getvalue()
 
 
 # --- Servis testleri (ayrı test DB + geçici depolama) ---
@@ -133,15 +115,7 @@ def test_invalid_origin_rejected(session: Session, tmp_path) -> None:
         )
 
 
-# --- API testleri (uç noktalar + geçici depolama) ---
-
-
-@pytest.fixture()
-def client(tmp_path):
-    app.dependency_overrides[get_storage] = lambda: LocalStorage(tmp_path)
-    with TestClient(app) as test_client:
-        yield test_client
-    app.dependency_overrides.clear()
+# --- API testleri ---
 
 
 def test_upload_fetch_and_delete_via_api(client: TestClient) -> None:
@@ -166,7 +140,6 @@ def test_upload_fetch_and_delete_via_api(client: TestClient) -> None:
     assert listing.status_code == 200
     assert listing.json()["total"] >= 1
 
-    # Test sonrası temizlik (gerçek DB'yi kirletmemek için).
     deleted = client.delete(f"/api/v1/media/{media_id}")
     assert deleted.status_code == 204
 

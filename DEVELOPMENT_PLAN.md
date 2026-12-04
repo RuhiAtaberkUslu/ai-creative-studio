@@ -56,14 +56,21 @@ Durum etiketleri: `[ ]` bekliyor · `[~]` devam ediyor · `[x]` tamam.
 - **Düzeltilen bug:** Bozuk görselde Pillow `SyntaxError` fırlatıyordu → 500;
   artık servis bunu yakalayıp temiz 422 döndürüyor (regresyon testi eklendi).
 
-### Modül 1.4 — Brand Intelligence
-- [ ] Marka CRUD API + UI
-- [ ] Logo/alt logo/font/referans yükleme
-- [ ] Renk paleti editörü (HEX/RGB)
-- [ ] Tipografi kuralları ve ton-of-voice alanları
-- [ ] Beğenilen/reddedilen referans görseller
-- **Test:** Marka oluştur → varlık yükle → palet kaydet → rehber getir.
-- **Kabul:** Marka bilgileri kalıcı; UI'da görüntülenir ve güncellenir.
+### Modül 1.4 — Brand Intelligence ✅ TAMAMLANDI
+- [x] Marka CRUD API + UI (liste + detay sayfaları)
+- [x] Logo/alt logo/font/referans/beğenilen/reddedilen yükleme (varlık türleri)
+- [x] Renk paleti editörü (HEX doğrulamalı; RGB şemada destekli)
+- [x] Tipografi kuralları ve ton-of-voice alanları
+- [x] Birincil varlık seçimi (aynı tür için tek birincil)
+- [x] Türkçe slug üretimi (transliterasyon) + benzersizlik
+- [x] Audit kayıtları (brand/brand_asset işlemleri)
+- **Test (geçti):** 29 test — slugify (Türkçe), benzersiz slug, HEX doğrulama,
+  marka CRUD, rehber kaydet/getir, geçersiz renk reddi, varlık yükleme +
+  birincil yönetimi, geçersiz varlık türü reddi. Gerçek `curl` ile marka+rehber+
+  logo oluşturulup detay sayfası doğrulandı; `tsc --noEmit` ve `eslint` temiz.
+- **Kabul:** Marka bilgileri kalıcı; UI'da görüntülenip güncellenir.
+- **Not:** Marka silindiğinde varlıkları cascade silinir; ilişkili `media_files`
+  kayıtları korunur (ileride "kullanılmayan medya temizliği" görevi eklenebilir).
 
 ### Modül 1.5 — Proje ve Tur Yönetimi
 - [ ] Proje CRUD

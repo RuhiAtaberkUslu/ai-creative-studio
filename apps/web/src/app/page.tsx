@@ -1,55 +1,6 @@
 import { Suspense } from "react";
 import { HealthPanel } from "@/components/health-panel";
-
-type Module = {
-  name: string;
-  status: "active" | "planned";
-};
-
-const MODULES: Module[] = [
-  { name: "Dashboard", status: "active" },
-  { name: "Brand Intelligence", status: "planned" },
-  { name: "Campaign Creator", status: "planned" },
-  { name: "AI Design Studio", status: "planned" },
-  { name: "AI Motion Studio", status: "planned" },
-  { name: "Video Editor", status: "planned" },
-  { name: "Catalog Builder", status: "planned" },
-  { name: "Template Engine", status: "planned" },
-  { name: "Quality Control", status: "planned" },
-];
-
-function Sidebar() {
-  return (
-    <aside className="flex w-64 shrink-0 flex-col border-r border-border bg-surface">
-      <div className="border-b border-border px-5 py-4">
-        <p className="text-sm font-semibold tracking-wide">AI CREATIVE STUDIO</p>
-        <p className="mt-0.5 text-xs text-muted">
-          Private Tourism Creative Department
-        </p>
-      </div>
-      <nav className="flex-1 space-y-1 p-3">
-        {MODULES.map((module) => (
-          <div
-            key={module.name}
-            className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm ${
-              module.status === "active"
-                ? "bg-accent text-accent-fg"
-                : "text-muted"
-            }`}
-          >
-            <span>{module.name}</span>
-            {module.status === "planned" ? (
-              <span className="text-[10px] uppercase tracking-wide">yakında</span>
-            ) : null}
-          </div>
-        ))}
-      </nav>
-      <div className="border-t border-border px-5 py-3 text-xs text-muted">
-        PHASE 1 — Foundation
-      </div>
-    </aside>
-  );
-}
+import { StudioSidebar } from "@/components/studio-sidebar";
 
 function HealthFallback() {
   return (
@@ -66,7 +17,7 @@ function HealthFallback() {
 export default function Home() {
   return (
     <div className="flex min-h-screen">
-      <Sidebar />
+      <StudioSidebar active="/" />
       <main className="flex-1 p-8">
         <header className="mb-8">
           <h1 className="text-2xl font-semibold">Dashboard</h1>
