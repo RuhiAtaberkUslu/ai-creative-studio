@@ -153,6 +153,7 @@ Detaylı faz → görev kırılımı: [`DEVELOPMENT_PLAN.md`](DEVELOPMENT_PLAN.m
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — teknik mimari, modül iletişimi, riskler
 - [`docs/DATABASE_SCHEMA.md`](docs/DATABASE_SCHEMA.md) — veri modeli ve tablolar
 - [`docs/DESIGN_LANGUAGE.md`](docs/DESIGN_LANGUAGE.md) — örnek posttan çıkarılan tasarım dili ve caption yapısı
+- [`docs/INTEGRATION_CRAFT.md`](docs/INTEGRATION_CRAFT.md) — Crafting Apps (VectorCraft/PhotoCraft…) entegrasyon planı
 - [`DEVELOPMENT_PLAN.md`](DEVELOPMENT_PLAN.md) — fazlar ve teknik görevler
 
 ---

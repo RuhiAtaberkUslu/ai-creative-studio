@@ -204,14 +204,33 @@ fps, ses). Türkçe metin overlay testi.
 
 ---
 
+## CRAFT APPS ENTEGRASYONU
+
+ArtCraft Crafting Apps ekosisteminin (VectorCraft, PhotoCraft, DesignCraft, PdfCraft,
+FilmCraft…) entegrasyonu. Detay: [`docs/INTEGRATION_CRAFT.md`](docs/INTEGRATION_CRAFT.md).
+
+Kararlar: kaynaktan derle (debrand), tüm ekosistem, önce plan → sonra Kademe A.
+
+- **Kademe A — Web gömme (P1):** VectorCraft + PhotoCraft web build → `craft-web` servisi →
+  `/editors` hub + `CraftEditorFrame` + bağlamsal butonlar
+- **Kademe B — Headless CLI/MCP:** worker'da `craft-cli` ile SVG/PDF/aksiyon üretimi
+- **Kademe C — Dosya köprüsü:** tasarım → SVG/PSD/.vectorcraft; düzenlenen dosyayı geri içe alma
+- **Kademe D — Yol haritası:** Phase 5 video → FilmCraft; katalog/PDF → DesignCraft + PdfCraft
+
+**UX kararı:** sidebar gruplandırma (Kontrol/Marka/Üretim/Editörler/Kitaplık) + `/editors`
+hub'ı + tam ekran `CraftEditorFrame` (ince özel bar) + dosya/bağlamsal başlatma.
+
+---
+
 ## Riskler ve Bağımlılıklar
 
 | Bağımlılık | Etki | Durum |
 | --- | --- | --- |
-| Docker Desktop | Tüm çalıştırma/test | Kullanıcı kuracak (bloke) |
-| Metin AI sağlayıcısı | Phase 2 brief | Karar bekliyor |
+| Docker Desktop | Tüm çalıştırma/test | ✅ kuruldu |
+| Ollama (qwen3:30b) | Phase 2 metin | ✅ çalışıyor |
+| ComfyUI + checkpoint | Phase 2 görsel | ⏳ checkpoint iniyor (RealVisXL) |
 | Video AI sağlayıcısı | Phase 4 | Karar bekliyor |
-| ComfyUI çalışır durumda olması | Phase 2 görsel | Kullanıcıda mevcut |
+| Rust derleme kaynakları (RAM) | Craft build | Değerlendirilecek |
 
 ---
 
