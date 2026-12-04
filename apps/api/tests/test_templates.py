@@ -121,3 +121,23 @@ def test_render_design_endpoint(client: TestClient) -> None:
     media = client.get(f"/api/v1/media/{media_id}").json()
     assert media["origin"] == "composed"
     assert media["category"] == "image"
+
+
+def test_list_and_delete_designs(client: TestClient) -> None:
+    client.post("/api/v1/templates/seed")
+    template_id = client.get("/api/v1/templates").json()[0]["id"]
+    project_id = client.post(
+        "/api/v1/projects", json={"name": "P", "project_type": "single"}
+    ).json()["id"]
+
+    design = client.post(
+        f"/api/v1/projects/{project_id}/designs/render",
+        json={"template_id": template_id},
+    ).json()
+
+    listing = client.get(f"/api/v1/designs?project_id={project_id}").json()
+    assert len(listing) == 1
+    assert listing[0]["id"] == design["id"]
+
+    assert client.delete(f"/api/v1/designs/{design['id']}").status_code == 204
+    assert client.get(f"/api/v1/designs?project_id={project_id}").json() == []

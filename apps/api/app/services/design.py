@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import uuid
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.errors import NotFoundError
 from app.models.design import Design
 from app.models.media import MediaFile
 from app.models.project import Project, Tour
@@ -120,3 +122,24 @@ def render_design(
     db.commit()
     db.refresh(design)
     return design, media
+
+
+def list_designs(
+    db: Session, *, project_id: uuid.UUID | None = None, limit: int = 100
+) -> list[Design]:
+    stmt = select(Design).order_by(Design.created_at.desc()).limit(limit)
+    if project_id:
+        stmt = stmt.where(Design.project_id == project_id)
+    return list(db.execute(stmt).scalars().all())
+
+
+def get_design_or_404(db: Session, design_id: uuid.UUID) -> Design:
+    design = db.get(Design, design_id)
+    if design is None:
+        raise NotFoundError("Tasarım bulunamadı.")
+    return design
+
+
+def delete_design(db: Session, design: Design) -> None:
+    db.delete(design)
+    db.commit()

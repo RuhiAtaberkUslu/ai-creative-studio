@@ -10,6 +10,7 @@ const MODULES: ModuleEntry[] = [
   { name: "Brand Intelligence", href: "/brands" },
   { name: "Projeler & Turlar", href: "/projects" },
   { name: "Tasarım Stüdyosu", href: "/studio" },
+  { name: "Tasarımlar", href: "/designs" },
   { name: "Campaign Creator", href: null },
   { name: "AI Design Studio", href: null },
   { name: "AI Motion Studio", href: null },

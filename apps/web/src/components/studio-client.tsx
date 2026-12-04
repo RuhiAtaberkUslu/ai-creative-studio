@@ -22,12 +22,15 @@ type Tour = {
 
 type MediaItem = { id: string; origin: string; mime_type: string | null };
 
+type DesignItem = { id: string; media_file_id: string; kind: string };
+
 const EMPTY_OVERRIDES = { title: "", subtitle: "", emphasis: "", price_label: "" };
 
 export function StudioClient({ templates }: { templates: Template[] }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [tours, setTours] = useState<Tour[]>([]);
   const [heroOptions, setHeroOptions] = useState<MediaItem[]>([]);
+  const [projectDesigns, setProjectDesigns] = useState<DesignItem[]>([]);
   const [projectId, setProjectId] = useState("");
   const [tourId, setTourId] = useState("");
   const [heroMediaId, setHeroMediaId] = useState("");
@@ -76,6 +79,14 @@ export function StudioClient({ templates }: { templates: Template[] }) {
       })
       .catch(() => {
         if (active) setHeroOptions([]);
+      });
+    api
+      .get<DesignItem[]>(`/api/v1/designs?project_id=${projectId}`)
+      .then((data) => {
+        if (active) setProjectDesigns(data);
+      })
+      .catch(() => {
+        if (active) setProjectDesigns([]);
       });
     return () => {
       active = false;
@@ -132,6 +143,10 @@ export function StudioClient({ templates }: { templates: Template[] }) {
         body,
       );
       setResultMediaId(design.media_file_id);
+      const designs = await api.get<DesignItem[]>(
+        `/api/v1/designs?project_id=${projectId}`,
+      );
+      setProjectDesigns(designs);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Tasarım oluşturulamadı");
     } finally {
@@ -196,6 +211,7 @@ export function StudioClient({ templates }: { templates: Template[] }) {
                   setTourId("");
                   setHeroOptions([]);
                   setHeroMediaId("");
+                  setProjectDesigns([]);
                 }}
                 className={`${input} w-full`}
               >
@@ -359,6 +375,32 @@ export function StudioClient({ templates }: { templates: Template[] }) {
           ) : null}
         </section>
       </div>
+
+      {projectDesigns.length > 0 ? (
+        <section>
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">
+            Bu Projenin Tasarımları
+          </h2>
+          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+            {projectDesigns.map((d) => (
+              <a
+                key={d.id}
+                href={mediaContentUrl(d.media_file_id)}
+                target="_blank"
+                rel="noreferrer"
+                className="overflow-hidden rounded-lg border border-border hover:border-accent/60"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={mediaContentUrl(d.media_file_id)}
+                  alt="tasarım"
+                  className="aspect-[4/5] w-full object-cover"
+                />
+              </a>
+            ))}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }
