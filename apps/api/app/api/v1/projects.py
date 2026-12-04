@@ -296,5 +296,6 @@ def render_design(
         hero_bytes=hero_bytes,
         logo_bytes=logo_bytes,
         overrides=data.overrides,
+        palette=data.palette,
     )
     return DesignRead.model_validate(design)

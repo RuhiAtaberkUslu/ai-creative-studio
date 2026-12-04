@@ -13,7 +13,7 @@ type Design = {
   media_file_id: string;
   kind: string;
   format: { width?: number; height?: number };
-  layers: { data?: Record<string, unknown>; template?: string };
+  layers: { data?: Record<string, unknown>; template?: string; svg_media_id?: string };
   status: string;
   created_at: string;
 };
@@ -43,6 +43,7 @@ async function DesignDetail({ id }: { id: string }) {
   }
 
   const data = (design.layers?.data ?? {}) as Record<string, unknown>;
+  const svgId = design.layers?.svg_media_id;
   const size = design.format?.width
     ? `${design.format.width}×${design.format.height}`
     : "—";
@@ -99,13 +100,22 @@ async function DesignDetail({ id }: { id: string }) {
             Tam boyut aç ↗
           </a>
           <Link
-            href={`/workspace/vectorcraft?asset=${design.media_file_id}&name=${encodeURIComponent(
+            href={`/workspace/vectorcraft?asset=${svgId ?? design.media_file_id}&name=${encodeURIComponent(
               design.layers?.template ?? "tasarim",
             )}&from=/designs/${design.id}&fromLabel=Tasarım`}
             className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface-2"
           >
             Vektörde düzenle
           </Link>
+          {svgId ? (
+            <a
+              href={mediaContentUrl(svgId)}
+              download
+              className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface-2"
+            >
+              Katmanlı SVG indir
+            </a>
+          ) : null}
           <Link
             href={`/projects/${design.project_id}`}
             className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface-2"

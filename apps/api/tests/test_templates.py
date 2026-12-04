@@ -9,7 +9,11 @@ from app.schemas.project import ProjectCreate, TourCreate
 from app.services import design as design_service
 from app.services import project as project_service
 from app.services import templates as template_service
-from app.services.template_render import placeholder_hero, render_post
+from app.services.template_render import (
+    placeholder_hero,
+    render_layered_svg,
+    render_post,
+)
 from app.storage.local import LocalStorage
 
 
@@ -33,6 +37,22 @@ def test_render_post_produces_png() -> None:
         layout, template_service.sample_data(), hero_bytes=placeholder_hero(1080, 1350)
     )
     assert png[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_render_layered_svg_has_named_layers() -> None:
+    layout = template_service.build_layout(
+        template_service.DEFAULT_THEMES[0]["palette"]
+    )
+    svg = render_layered_svg(
+        layout, template_service.sample_data(), hero_bytes=placeholder_hero(1080, 1350)
+    )
+    text = svg.decode("utf-8")
+    assert text.startswith("<?xml")
+    assert "layer-background" in text
+    assert "layer-hero" in text
+    assert "data-name=" in text
+    assert "DOĞU EKSPRESİ" in text
+    assert "StudioSans" in text
 
 
 def test_render_design_creates_composed_media(session: Session, tmp_path) -> None:
@@ -69,6 +89,8 @@ def test_render_design_creates_composed_media(session: Session, tmp_path) -> Non
     assert design.layers["data"]["price_label"] == "7.750₺"
     assert design.layers["data"]["dates"] == ["09 OCAK", "23 OCAK"]
     assert design.format == {"width": 1080, "height": 1350}
+    # Katmanlı SVG de üretilmeli (editörlerde düzenlenebilir belge).
+    assert design.layers["svg_media_id"]
 
 
 # --- API ---

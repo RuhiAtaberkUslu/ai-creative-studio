@@ -20,7 +20,11 @@ from app.models.media import MediaFile
 from app.models.project import Project, Tour
 from app.models.template import Template
 from app.services.media import save_upload
-from app.services.template_render import placeholder_hero, render_post
+from app.services.template_render import (
+    placeholder_hero,
+    render_layered_svg,
+    render_post,
+)
 from app.storage.base import StorageBackend
 
 _MONTHS = {
@@ -76,6 +80,16 @@ def build_design_data(tour: Tour | None, overrides: dict | None = None) -> dict:
     return data
 
 
+def with_palette(layout: dict, palette: dict | None) -> dict:
+    """Şablon düzenine özel palet uygular (kopya döndürür)."""
+
+    if not palette:
+        return layout
+    merged = dict(layout)
+    merged["palette"] = {**(layout.get("palette") or {}), **palette}
+    return merged
+
+
 def render_design(
     db: Session,
     storage: StorageBackend,
@@ -87,8 +101,9 @@ def render_design(
     hero_bytes: bytes | None = None,
     logo_bytes: bytes | None = None,
     overrides: dict | None = None,
+    palette: dict | None = None,
 ) -> tuple[Design, MediaFile]:
-    layout = template.layout or {}
+    layout = with_palette(template.layout or {}, palette)
     width = int(layout.get("width", 1080))
     height = int(layout.get("height", 1350))
 
@@ -96,6 +111,7 @@ def render_design(
     hero = hero_bytes or placeholder_hero(width, height)
 
     png = render_post(layout, data, hero_bytes=hero, logo_bytes=logo_bytes)
+    svg = render_layered_svg(layout, data, hero_bytes=hero, logo_bytes=logo_bytes)
 
     media, _ = save_upload(
         db,
@@ -103,6 +119,16 @@ def render_design(
         data=png,
         filename=f"design_{template.name}.png",
         content_type="image/png",
+        origin="composed",
+        project_id=project.id,
+        source_provider="template",
+    )
+    svg_media, _ = save_upload(
+        db,
+        storage,
+        data=svg,
+        filename=f"design_{template.name}.svg",
+        content_type="image/svg+xml",
         origin="composed",
         project_id=project.id,
         source_provider="template",
@@ -115,7 +141,12 @@ def render_design(
         media_file_id=media.id,
         kind="post",
         format={"width": width, "height": height},
-        layers={"data": data, "template": template.name},
+        layers={
+            "data": data,
+            "template": template.name,
+            "png_media_id": str(media.id),
+            "svg_media_id": str(svg_media.id),
+        },
         status="draft",
     )
     db.add(design)

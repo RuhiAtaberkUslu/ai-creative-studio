@@ -154,6 +154,11 @@ gösterir, tüm testler (38) geçer.
   - **Test (geçti):** 70 test — tema idempotent seed, PNG üretimi, design/composed
         media, preview, render endpoint. **Gerçek render:** Erova projesi için post
         üretildi (7.750₺, tarihler, iletişim barı doğru).
+  - [x] **Katmanlı SVG çıktısı** (her element ayrı isimli katman: Zemin/Hero/Blok/Metin/
+        Tarih/İletişim) — VectorCraft + PhotoCraft'ta düzenlenebilir ara belge; PNG ise
+        yayın için. Fontlar SVG'ye gömülür (Türkçe + ₺).
+  - [x] **Palet override** (stüdyoda renk düzenleme) + **11 tema** (poster/sade/bölünmüş)
+  - [x] Tasarım detayında "Katmanlı SVG indir" + "Vektörde düzenle"
   - Hedef stil: [`docs/DESIGN_LANGUAGE.md`](docs/DESIGN_LANGUAGE.md).
   - Not: Hero şimdilik geçici gradyan; ComfyUI modeli inince AI hero ile test edilecek.
 - **2.5 Format uyarlama:** 1080×1080, 1080×1350, 1080×1920, 1920×1080 ve özel boyutlar.

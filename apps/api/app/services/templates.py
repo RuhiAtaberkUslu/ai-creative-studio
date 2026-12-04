@@ -41,6 +41,11 @@ MINIMAL_THEMES: list[dict] = [
     {"name": "Sade Antrasit", "palette": {"primary": "#455A64", "primary_dark": "#263238", "text": "#FFFFFF", "background": "#101418"}},
 ]
 
+SPLIT_THEMES: list[dict] = [
+    {"name": "Bölünmüş Kırmızı", "palette": {"primary": "#D32F2F", "primary_dark": "#9E1B1B", "text": "#F4F1E8", "background": "#141821"}},
+    {"name": "Bölünmüş Mavi", "palette": {"primary": "#2E7BE0", "primary_dark": "#0D47A1", "text": "#EAF1FB", "background": "#0E1726"}},
+]
+
 
 def build_layout(palette: dict) -> dict:
     return {
@@ -75,6 +80,29 @@ def build_minimal_layout(palette: dict) -> dict:
     }
 
 
+# Bölünmüş düzen: üstte fotoğraf, altta renkli blok + metinler.
+_SPLIT_ELEMENTS: list[dict] = [
+    {"type": "block", "x": 0.0, "y": 0.56, "w": 1.0, "h": 0.44, "bg": "@background"},
+    {"type": "text", "key": "title", "x": 0.5, "y": 0.635, "size": 72, "bold": True, "color": "@primary"},
+    {"type": "text", "key": "subtitle", "x": 0.5, "y": 0.69, "size": 34, "color": "@text"},
+    {"type": "chips", "key": "dates", "x": 0.5, "y": 0.745, "size": 28, "bg": "@primary", "color": "@text"},
+    {"type": "text", "key": "price_label", "x": 0.5, "y": 0.825, "size": 56, "bold": True, "color": "@text"},
+    {"type": "logo", "x": 0.5, "y": 0.89, "h": 64},
+    {"type": "contact", "x": 0.5, "y": 0.955, "size": 28, "bg": "@primary", "color": "@text"},
+]
+
+
+def build_split_layout(palette: dict) -> dict:
+    return {
+        "width": 1080,
+        "height": 1350,
+        "palette": palette,
+        "hero_centering": [0.5, 0.4],
+        "hero_area": [0.0, 0.0, 1.0, 0.58],
+        "elements": _SPLIT_ELEMENTS,
+    }
+
+
 def sample_data() -> dict:
     return {
         "script_title": "Kış Masalı Gibi",
@@ -92,9 +120,11 @@ def sample_data() -> dict:
 def ensure_default_templates(db: Session) -> int:
     """Varsayılan temaları (yoksa) oluşturur. Oluşturulan sayıyı döndürür."""
 
-    theme_defs = [(theme, build_layout) for theme in DEFAULT_THEMES] + [
-        (theme, build_minimal_layout) for theme in MINIMAL_THEMES
-    ]
+    theme_defs = (
+        [(theme, build_layout) for theme in DEFAULT_THEMES]
+        + [(theme, build_minimal_layout) for theme in MINIMAL_THEMES]
+        + [(theme, build_split_layout) for theme in SPLIT_THEMES]
+    )
 
     created = 0
     for theme, builder in theme_defs:

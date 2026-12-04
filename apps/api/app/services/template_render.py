@@ -10,10 +10,12 @@ gömülmez.
 
 from __future__ import annotations
 
+import base64
+import html
 import io
 import os
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
 
 WHITE = "#FFFFFF"
 
@@ -71,20 +73,29 @@ def _draw_centered(
     draw.text((x, y), text, font=font, fill=fill)
 
 
-def _gradient_overlay(canvas: Image.Image) -> Image.Image:
+def _gradient_overlay(canvas: Image.Image, rect: tuple[int, int, int, int]) -> Image.Image:
     width, height = canvas.size
     gradient = Image.linear_gradient("L").resize((width, height))
+    combined = ImageChops.lighter(
+        gradient.point(lambda v: max(0, 150 - v)),
+        gradient.point(lambda v: max(0, v - 120)),
+    )
+    mask = Image.new("L", (width, height), 0)
+    mask.paste(combined.crop(rect), rect[:2])
     dark = Image.new("RGB", (width, height), (8, 10, 16))
-    top_mask = gradient.point(lambda v: max(0, 150 - v))
-    bottom_mask = gradient.point(lambda v: max(0, v - 120))
-    canvas = Image.composite(dark, canvas, top_mask)
-    return Image.composite(dark, canvas, bottom_mask)
+    return Image.composite(dark, canvas, mask)
 
 
-def _paste_cover(canvas: Image.Image, data: bytes, centering=(0.5, 0.42)) -> None:
+def _paste_cover(
+    canvas: Image.Image, data: bytes, rect: tuple[int, int, int, int], centering=(0.5, 0.42)
+) -> None:
+    x0, y0, x1, y1 = rect
+    width, height = x1 - x0, y1 - y0
+    if width <= 0 or height <= 0:
+        return
     image = Image.open(io.BytesIO(data)).convert("RGB")
-    fitted = ImageOps.fit(image, canvas.size, method=Image.LANCZOS, centering=centering)
-    canvas.paste(fitted, (0, 0))
+    fitted = ImageOps.fit(image, (width, height), method=Image.LANCZOS, centering=centering)
+    canvas.paste(fitted, (x0, y0))
 
 
 def placeholder_hero(width: int, height: int) -> bytes:
@@ -116,10 +127,17 @@ def render_post(
 
     canvas = Image.new("RGB", (width, height), _hex(_resolve("@background", palette)))
 
+    hero_area = layout.get("hero_area", [0.0, 0.0, 1.0, 1.0])
+    hero_rect = (
+        int(hero_area[0] * width),
+        int(hero_area[1] * height),
+        int(hero_area[2] * width),
+        int(hero_area[3] * height),
+    )
     if hero_bytes:
         centering = tuple(layout.get("hero_centering", [0.5, 0.42]))
-        _paste_cover(canvas, hero_bytes, centering=centering)
-        canvas = _gradient_overlay(canvas)
+        _paste_cover(canvas, hero_bytes, hero_rect, centering=centering)
+        canvas = _gradient_overlay(canvas, hero_rect)
 
     draw = ImageDraw.Draw(canvas)
 
@@ -132,7 +150,13 @@ def render_post(
         cx = int(element.get("x", 0.5) * width)
         cy = int(element.get("y", 0.5) * height)
 
-        if kind == "text":
+        if kind == "block":
+            bx = int(element.get("x", 0.0) * width)
+            by = int(element.get("y", 0.0) * height)
+            bw = int(element.get("w", 1.0) * width)
+            bh = int(element.get("h", 1.0) * height)
+            draw.rectangle([bx, by, bx + bw, by + bh], fill=bg)
+        elif kind == "text":
             text = str(data.get(element["key"], "") or "")
             if text:
                 _draw_centered(
@@ -223,3 +247,215 @@ def render_post(
     buffer = io.BytesIO()
     canvas.save(buffer, format="PNG")
     return buffer.getvalue()
+
+
+# --- Katmanlı SVG (düzenlenebilir belge) ---
+
+_FONT_DATA_CACHE: dict[bool, str] = {}
+
+
+def _font_data_uri(bold: bool) -> str | None:
+    if bold in _FONT_DATA_CACHE:
+        return _FONT_DATA_CACHE[bold]
+    for path in _FONT_FILES[bold]:
+        if os.path.exists(path):
+            with open(path, "rb") as handle:
+                uri = "data:font/ttf;base64," + base64.b64encode(handle.read()).decode()
+            _FONT_DATA_CACHE[bold] = uri
+            return uri
+    return None
+
+
+def _font_face_css() -> str:
+    faces = []
+    for bold in (False, True):
+        uri = _font_data_uri(bold)
+        if uri:
+            weight = "bold" if bold else "normal"
+            faces.append(
+                f"@font-face{{font-family:'StudioSans';font-weight:{weight};"
+                f"src:url({uri}) format('truetype');}}"
+            )
+    return "".join(faces)
+
+
+def _esc(value: object) -> str:
+    return html.escape(str(value))
+
+
+def _data_uri(data: bytes, mime: str) -> str:
+    return f"data:{mime};base64," + base64.b64encode(data).decode()
+
+
+def _tw(text: str, size: int) -> float:
+    return len(str(text)) * size * 0.56
+
+
+def _svg_text(name: str, text: str, cx: float, cy: float, size: int, bold: bool, color: str) -> str:
+    weight = "bold" if bold else "normal"
+    return (
+        f'<g id="{name}" data-name="{_esc(name)}">'
+        f'<text x="{cx:.1f}" y="{cy:.1f}" text-anchor="middle" dominant-baseline="central" '
+        f'font-family="StudioSans, DejaVu Sans, Arial, sans-serif" font-size="{size}" '
+        f'font-weight="{weight}" fill="{color}">{_esc(text)}</text></g>'
+    )
+
+
+def _svg_boxed(
+    name: str, text: str, cx: float, cy: float, size: int, bold: bool, color: str, bg: str,
+    pad_x: float, pad_y: float, radius: float,
+) -> str:
+    w = _tw(text, size) + pad_x * 2
+    h = size * 1.35 + pad_y * 2
+    weight = "bold" if bold else "normal"
+    return (
+        f'<g id="{name}" data-name="{_esc(name)}">'
+        f'<rect x="{cx - w / 2:.1f}" y="{cy - h / 2:.1f}" width="{w:.1f}" height="{h:.1f}" '
+        f'rx="{radius:.1f}" fill="{bg}"/>'
+        f'<text x="{cx:.1f}" y="{cy:.1f}" text-anchor="middle" dominant-baseline="central" '
+        f'font-family="StudioSans, DejaVu Sans, Arial, sans-serif" font-size="{size}" '
+        f'font-weight="{weight}" fill="{color}">{_esc(text)}</text></g>'
+    )
+
+
+def render_layered_svg(
+    layout: dict,
+    data: dict,
+    *,
+    hero_bytes: bytes | None = None,
+    logo_bytes: bytes | None = None,
+) -> bytes:
+    """Düzeni, her elementi ayrı isimli katman olan katmanlı SVG'ye çevirir.
+
+    VectorCraft ve PhotoCraft aynı SVG'yi katmanlı açabildiği için bu, düzenlenebilir
+    ara belgedir. PNG ise yayın/önizleme içindir.
+    """
+
+    width = int(layout.get("width", 1080))
+    height = int(layout.get("height", 1350))
+    scale = width / 1080
+    palette = layout.get("palette", {})
+
+    def res(color: str | None) -> str:
+        return _resolve(color, palette)
+
+    layers: list[str] = []
+
+    hero_area = layout.get("hero_area", [0.0, 0.0, 1.0, 1.0])
+    hx0, hy0 = hero_area[0] * width, hero_area[1] * height
+    hx1, hy1 = hero_area[2] * width, hero_area[3] * height
+    hw, hh = hx1 - hx0, hy1 - hy0
+
+    if hero_bytes:
+        layers.append(
+            f'<g id="layer-hero" data-name="Arka Plan (Hero)">'
+            f'<image x="{hx0:.1f}" y="{hy0:.1f}" width="{hw:.1f}" height="{hh:.1f}" '
+            f'preserveAspectRatio="xMidYMid slice" href="{_data_uri(hero_bytes, "image/png")}"/></g>'
+        )
+        layers.append(
+            f'<g id="layer-overlay" data-name="Okunabilirlik Degradesi">'
+            f'<defs><linearGradient id="ovl" x1="0" y1="0" x2="0" y2="1">'
+            f'<stop offset="0" stop-color="#0a0c12" stop-opacity="0.5"/>'
+            f'<stop offset="0.4" stop-color="#0a0c12" stop-opacity="0"/>'
+            f'<stop offset="1" stop-color="#0a0c12" stop-opacity="0.5"/>'
+            f'</linearGradient></defs>'
+            f'<rect x="{hx0:.1f}" y="{hy0:.1f}" width="{hw:.1f}" height="{hh:.1f}" fill="url(#ovl)"/></g>'
+        )
+
+    for index, element in enumerate(layout.get("elements", [])):
+        kind = element.get("type")
+        size = int(element.get("size", 40) * scale)
+        bold = bool(element.get("bold", False))
+        color = res(element.get("color", "@text"))
+        bg = res(element.get("bg", "@primary"))
+        cx = float(element.get("x", 0.5)) * width
+        cy = float(element.get("y", 0.5)) * height
+        name = f"layer-{index}-{kind}"
+
+        if kind == "block":
+            x = float(element.get("x", 0.0)) * width
+            y = float(element.get("y", 0.0)) * height
+            w = float(element.get("w", 1.0)) * width
+            h = float(element.get("h", 1.0)) * height
+            layers.append(
+                f'<g id="{name}" data-name="Blok {index}">'
+                f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" fill="{bg}"/></g>'
+            )
+        elif kind == "text":
+            text = str(data.get(element.get("key"), "") or "")
+            if text:
+                label = f"Metin: {text[:24]}"
+                layers.append(_svg_text(label, text, cx, cy, size, bold, color))
+        elif kind == "band":
+            text = str(data.get(element.get("key"), "") or "")
+            if text:
+                layers.append(
+                    _svg_boxed(
+                        f"Bant: {text[:24]}", text, cx, cy, size, bold, color, bg,
+                        float(element.get("pad_x", 40)) * scale,
+                        float(element.get("pad_y", 16)) * scale,
+                        float(element.get("radius", 18)) * scale,
+                    )
+                )
+        elif kind == "chips":
+            items = data.get(element.get("key")) or []
+            for position, item in enumerate(items):
+                offset = (position - (len(items) - 1) / 2) * (_tw(item, size) + 60 * scale)
+                layers.append(
+                    _svg_boxed(
+                        f"Tarih {position + 1}", str(item), cx + offset, cy, size, bold, color, bg,
+                        20 * scale, 12 * scale, 12 * scale,
+                    )
+                )
+        elif kind == "price":
+            duration = str(data.get(element.get("duration_key", "duration_label"), "") or "")
+            price = str(data.get(element.get("price_key", "price_label"), "") or "")
+            combined = f"{duration}   {price}".strip()
+            if combined:
+                layers.append(
+                    _svg_boxed(
+                        f"Fiyat: {price}", combined, cx, cy, int(size * 1.05), True, color, bg,
+                        40 * scale, 20 * scale, 18 * scale,
+                    )
+                )
+        elif kind == "logo" and logo_bytes:
+            try:
+                img = Image.open(io.BytesIO(logo_bytes))
+                aspect = img.width / img.height
+            except Exception:  # noqa: BLE001
+                aspect = 3.0
+            logo_h = float(element.get("h", 90)) * scale
+            logo_w = logo_h * aspect
+            layers.append(
+                f'<g id="layer-{index}-logo" data-name="Logo">'
+                f'<image x="{cx - logo_w / 2:.1f}" y="{cy - logo_h / 2:.1f}" '
+                f'width="{logo_w:.1f}" height="{logo_h:.1f}" '
+                f'href="{_data_uri(logo_bytes, "image/png")}"/></g>'
+            )
+        elif kind == "contact":
+            phone = str(data.get(element.get("phone_key", "phone"), "") or "")
+            whatsapp = str(data.get(element.get("whatsapp_key", "whatsapp"), "") or "")
+            text = f"\u260e {phone}    \U0001F4AC {whatsapp}".strip()
+            pad = 40 * scale
+            bh = float(element.get("height", 96)) * scale
+            layers.append(
+                f'<g id="layer-{index}-contact" data-name="Iletisim">'
+                f'<rect x="{pad:.1f}" y="{cy - bh / 2:.1f}" width="{width - pad * 2:.1f}" '
+                f'height="{bh:.1f}" rx="{24 * scale:.1f}" fill="{bg}"/>'
+                f'<text x="{width / 2:.1f}" y="{cy:.1f}" text-anchor="middle" '
+                f'dominant-baseline="central" '
+                f'font-family="StudioSans, DejaVu Sans, Arial, sans-serif" font-size="{size}" '
+                f'font-weight="bold" fill="{color}">{_esc(text)}</text></g>'
+            )
+
+    body = "\n".join(layers)
+    svg = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+        f'width="{width}" height="{height}" viewBox="0 0 {width} {height}">\n'
+        f"<defs><style>{_font_face_css()}</style></defs>\n"
+        f'<g id="layer-background" data-name="Zemin"><rect width="{width}" height="{height}" '
+        f'fill="{res("@background")}"/></g>\n'
+        f"{body}\n</svg>"
+    )
+    return svg.encode("utf-8")

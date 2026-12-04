@@ -66,7 +66,7 @@ def template_render_preview(
     """Kaydetmeden, verilen verilerle önizleme üretir (canlı önizleme için)."""
 
     template = template_service.get_template_or_404(db, template_id)
-    layout = template.layout or {}
+    layout = design_service.with_palette(template.layout or {}, data.palette)
     width = int(layout.get("width", 1080))
     height = int(layout.get("height", 1350))
 

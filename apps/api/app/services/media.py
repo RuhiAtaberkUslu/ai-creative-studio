@@ -29,7 +29,7 @@ from app.storage.base import StorageBackend
 ALLOWED_IMAGE_MIME = {"image/jpeg", "image/png", "image/webp", "image/gif"}
 ALLOWED_VIDEO_MIME = {"video/mp4", "video/quicktime", "video/webm"}
 ALLOWED_AUDIO_MIME = {"audio/mpeg", "audio/wav", "audio/x-wav"}
-ALLOWED_DOCUMENT_MIME = {"application/pdf"}
+ALLOWED_DOCUMENT_MIME = {"application/pdf", "image/svg+xml"}
 ALLOWED_FONT_MIME = {
     "font/ttf",
     "font/otf",
