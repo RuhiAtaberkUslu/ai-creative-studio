@@ -53,7 +53,7 @@ class Settings(BaseSettings):
     # Yerel ComfyUI (görsel üretimi)
     comfyui_enabled: bool = True
     comfyui_base_url: str = "http://host.docker.internal:8188"
-    comfyui_default_workflow: str = "default_txt2img"
+    comfyui_default_workflow: str = "realvis_xl_txt2img"
 
     # Video sağlayıcısı (varsayılan devre dışı)
     video_provider: str = "disabled"
