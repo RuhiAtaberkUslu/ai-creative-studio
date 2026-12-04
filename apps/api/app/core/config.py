@@ -55,9 +55,14 @@ class Settings(BaseSettings):
     comfyui_base_url: str = "http://host.docker.internal:8188"
     comfyui_default_workflow: str = "realvis_xl_txt2img"
 
-    # Video sağlayıcısı (varsayılan devre dışı)
-    video_provider: str = "disabled"
+    # Video sağlayıcısı (OpenRouter; anahtar yoksa devre dışı kalır)
+    video_provider: str = "openrouter"
     video_provider_api_key: str = ""
+
+    # OpenRouter (bulut) — video üretimi
+    openrouter_api_key: str = ""
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    openrouter_video_model: str = "google/veo-3.1"
 
     # --- Medya işleme ---
     ffmpeg_path: str = "ffmpeg"
