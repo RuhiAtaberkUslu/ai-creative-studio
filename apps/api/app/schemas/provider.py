@@ -13,6 +13,7 @@ class ProviderStatus(BaseModel):
 class ProvidersStatus(BaseModel):
     text: ProviderStatus
     image: ProviderStatus
+    video: ProviderStatus
 
 
 class TextGenerateRequest(BaseModel):

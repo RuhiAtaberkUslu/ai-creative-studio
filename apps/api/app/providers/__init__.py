@@ -13,9 +13,12 @@ from app.providers.base import (
     ProviderHealth,
     TextProvider,
     TextResult,
+    VideoProvider,
+    VideoResult,
 )
 from app.providers.image import ComfyUIImageProvider, NoopImageProvider
 from app.providers.text import NoopTextProvider, OllamaTextProvider
+from app.providers.video import NoopVideoProvider
 
 __all__ = [
     "ImageProvider",
@@ -23,8 +26,11 @@ __all__ = [
     "ProviderHealth",
     "TextProvider",
     "TextResult",
+    "VideoProvider",
+    "VideoResult",
     "get_image_provider",
     "get_text_provider",
+    "get_video_provider",
 ]
 
 
@@ -49,3 +55,9 @@ def get_image_provider() -> ImageProvider:
             workflow_name=settings.comfyui_default_workflow,
         )
     return NoopImageProvider()
+
+
+@lru_cache
+def get_video_provider() -> VideoProvider:
+    # Gerçek video sağlayıcısı henüz yapılandırılmadı; sistem sahte video üretmez.
+    return NoopVideoProvider()

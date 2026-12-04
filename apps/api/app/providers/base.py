@@ -26,6 +26,14 @@ class ImageResult:
 
 
 @dataclass
+class VideoResult:
+    videos: list[bytes]  # mp4/webm baytları
+    prompt: str
+    model: str = "video"
+    raw: dict = field(default_factory=dict)
+
+
+@dataclass
 class ProviderHealth:
     name: str
     configured: bool
@@ -66,6 +74,27 @@ class ImageProvider(ABC):
         negative_prompt: str | None = None,
     ) -> ImageResult:
         """Görsel üretir. Yapılandırma yoksa ``ProviderNotConfigured`` fırlatır."""
+
+    @abstractmethod
+    def health(self) -> ProviderHealth:
+        """Sağlayıcının yapılandırma ve erişilebilirlik durumunu döndürür."""
+
+
+class VideoProvider(ABC):
+    name: str
+
+    @abstractmethod
+    def generate(
+        self,
+        prompt: str,
+        *,
+        image_bytes: bytes | None = None,
+        duration_seconds: int = 5,
+        width: int = 1080,
+        height: int = 1920,
+    ) -> VideoResult:
+        """Video üretir (fotoğraftan/ metinden). Yapılandırma yoksa
+        ``ProviderNotConfigured`` fırlatır."""
 
     @abstractmethod
     def health(self) -> ProviderHealth:

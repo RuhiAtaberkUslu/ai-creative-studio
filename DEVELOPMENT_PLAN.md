@@ -206,9 +206,14 @@ gösterir, tüm testler (38) geçer.
 
 ## PHASE 4 — MOTION STUDIO
 
-- **4.1 Storyboard:** sahne planlama
-- **4.2 Video sağlayıcı adapter'ı:** fotoğraftan video, AI video (yerel/bulut)
-- **4.3 Sahne üretimi + kamera hareketleri**
+- **4.1 Storyboard:** ✅ TAMAMLANDI — `services/storyboard` + `video_gen` Celery görevi;
+  tur+brief'ten sahne sahne plan (index, kamera hareketi, süre, ekran metni, İngilizce
+  görsel prompt); `videos.timeline`'a kaydedilir. `POST …/videos/storyboard`, `/videos` UI.
+- **4.2 Video sağlayıcı adapter'ı:** ✅ iskelet — `VideoProvider` arayüzü + `NoopVideoProvider`
+  (sahte üretim yok); `GET /providers/status` video durumunu raporlar. Gerçek sağlayıcı
+  (yerel/bulut) eklendiğinde takılır.
+- **4.3 Sahne üretimi + kamera hareketleri:** storyboard sahnelerinin görsel/video üretimi
+  (hero görsel → fotoğraftan video); sağlayıcı bağlanınca `video_gen` işine bağlanır.
 - **4.4 Tipografi animasyonları + geçişler**
 - **4.5 Harita animasyonları, seslendirme, müzik**
 

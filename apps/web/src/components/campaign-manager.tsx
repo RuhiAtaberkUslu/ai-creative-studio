@@ -187,6 +187,27 @@ function CampaignRow({
     }
   }
 
+  async function storyboard() {
+    setBusy(true);
+    setError(null);
+    setProgress("Kuyruğa alındı");
+    try {
+      const { job_id } = await api.post<{ job_id: string }>(
+        `/api/v1/projects/${projectId}/videos/storyboard`,
+        { campaign_id: campaign.id },
+      );
+      await waitForJob(job_id, (job) =>
+        setProgress(`${job.stage ?? job.status} · ${job.progress}%`),
+      );
+      router.push("/videos");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Storyboard üretilemedi");
+    } finally {
+      setBusy(false);
+      setProgress(null);
+    }
+  }
+
   return (
     <li className="rounded-lg border border-border bg-surface-2 p-3">
       <div className="flex items-start justify-between gap-3">
@@ -205,6 +226,14 @@ function CampaignRow({
             className="rounded-md bg-warning px-3 py-1.5 font-medium text-black disabled:opacity-50"
           >
             {busy ? "…" : "Tek Tıkla"}
+          </button>
+          <button
+            type="button"
+            onClick={storyboard}
+            disabled={busy}
+            className="rounded-md border border-border px-3 py-1.5 hover:bg-surface disabled:opacity-50"
+          >
+            Storyboard
           </button>
           <button
             type="button"

@@ -9,8 +9,10 @@ from fastapi import APIRouter, Depends
 from app.providers import (
     ImageProvider,
     TextProvider,
+    VideoProvider,
     get_image_provider,
     get_text_provider,
+    get_video_provider,
 )
 from app.providers.base import ProviderHealth
 from app.schemas.provider import (
@@ -36,10 +38,12 @@ def _to_status(health: ProviderHealth) -> ProviderStatus:
 def providers_status(
     text_provider: TextProvider = Depends(get_text_provider),
     image_provider: ImageProvider = Depends(get_image_provider),
+    video_provider: VideoProvider = Depends(get_video_provider),
 ) -> ProvidersStatus:
     return ProvidersStatus(
         text=_to_status(text_provider.health()),
         image=_to_status(image_provider.health()),
+        video=_to_status(video_provider.health()),
     )
 
 

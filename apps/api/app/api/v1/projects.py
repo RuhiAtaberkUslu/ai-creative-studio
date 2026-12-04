@@ -5,15 +5,18 @@ from __future__ import annotations
 import uuid
 
 from fastapi import APIRouter, Depends, Query, Response
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models.media import MediaFile
 from app.models.project import Tour
+from app.models.video import Video
 from app.schemas.design import DesignRead, DesignRenderRequest
 from app.schemas.image import ImageGenerateRequest
 from app.schemas.job import JobCreated
 from app.schemas.oneclick import OneClickRequest
+from app.schemas.video import StoryboardRequest, VideoRead
 from app.schemas.project import (
     CampaignCreate,
     CampaignRead,
@@ -33,6 +36,7 @@ from app.services import design as design_service
 from app.services import imagegen as imagegen_service
 from app.services import oneclick as oneclick_service
 from app.services import project as project_service
+from app.services import storyboard as storyboard_service
 from app.services import templates as template_service
 from app.services import version as version_service
 from app.storage import get_storage
@@ -40,6 +44,7 @@ from app.storage.base import StorageBackend
 from app.tasks.brief import generate_brief_task
 from app.tasks.imagegen import generate_image_task
 from app.tasks.oneclick import run_campaign_task
+from app.tasks.storyboard import run_storyboard_task
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -271,6 +276,48 @@ def one_click_campaign(
     )
     run_campaign_task.delay(str(job.id))
     return JobCreated(job_id=job.id, status=job.status)
+
+
+# --- Motion Studio (storyboard + videolar) ---
+
+
+@router.post("/{project_id}/videos/storyboard", response_model=JobCreated, status_code=202)
+def create_storyboard(
+    project_id: uuid.UUID, data: StoryboardRequest, db: Session = Depends(get_db)
+) -> JobCreated:
+    project = project_service.get_project_or_404(db, project_id)
+    campaign = (
+        project_service.get_campaign_or_404(db, project, data.campaign_id)
+        if data.campaign_id
+        else None
+    )
+    tour = None
+    if data.tour_id:
+        tour = project_service.get_tour_or_404(db, project, data.tour_id)
+    elif campaign is not None and campaign.tour_id:
+        tour = db.get(Tour, campaign.tour_id)
+    job = storyboard_service.create_storyboard_job(
+        db, project=project, campaign=campaign, tour=tour
+    )
+    run_storyboard_task.delay(str(job.id))
+    return JobCreated(job_id=job.id, status=job.status)
+
+
+@router.get("/{project_id}/videos", response_model=list[VideoRead])
+def list_project_videos(
+    project_id: uuid.UUID, db: Session = Depends(get_db)
+) -> list[VideoRead]:
+    project = project_service.get_project_or_404(db, project_id)
+    rows = (
+        db.execute(
+            select(Video)
+            .where(Video.project_id == project.id)
+            .order_by(Video.created_at.desc())
+        )
+        .scalars()
+        .all()
+    )
+    return [VideoRead.model_validate(v) for v in rows]
 
 
 # --- Görsel üretimi ---
