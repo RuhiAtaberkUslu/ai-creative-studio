@@ -18,7 +18,7 @@ from app.models.template import Template
 # Ortak düzen (Erova poster bölgeleri). Renkler @palet anahtarlarıdır.
 _BASE_ELEMENTS: list[dict] = [
     {"type": "text", "key": "script_title", "x": 0.5, "y": 0.055, "size": 54, "color": "@text", "shadow": True},
-    {"type": "text", "key": "title", "x": 0.5, "y": 0.115, "size": 100, "bold": True, "color": "@text", "shadow": True},
+    {"type": "text", "key": "title", "x": 0.5, "y": 0.12, "size": 92, "bold": True, "color": "@text", "shadow": True, "max_lines": 2},
     {"type": "band", "key": "subtitle", "x": 0.5, "y": 0.235, "size": 46, "bold": True, "bg": "@primary", "color": "@text"},
     {"type": "chips", "key": "dates", "x": 0.5, "y": 0.335, "size": 34, "bg": "@primary", "color": "@text"},
     {"type": "band", "key": "emphasis", "x": 0.5, "y": 0.435, "size": 36, "bold": True, "bg": "@primary", "color": "@text"},
@@ -101,7 +101,7 @@ def build_layout(palette: dict) -> dict:
 # Sade/minimal düzen: bantlar yok, metinler doğrudan fotoğraf üzerinde (gölgeli).
 _MINIMAL_ELEMENTS: list[dict] = [
     {"type": "text", "key": "script_title", "x": 0.5, "y": 0.07, "size": 46, "color": "@text", "shadow": True},
-    {"type": "text", "key": "title", "x": 0.5, "y": 0.155, "size": 92, "bold": True, "color": "@text", "shadow": True},
+    {"type": "text", "key": "title", "x": 0.5, "y": 0.155, "size": 88, "bold": True, "color": "@text", "shadow": True, "max_lines": 2},
     {"type": "text", "key": "subtitle", "x": 0.5, "y": 0.245, "size": 40, "color": "@text", "shadow": True},
     {"type": "chips", "key": "dates", "x": 0.5, "y": 0.335, "size": 32, "bg": "@primary", "color": "@text"},
     {"type": "text", "key": "duration_label", "x": 0.5, "y": 0.63, "size": 34, "color": "@text", "shadow": True},
@@ -124,7 +124,7 @@ def build_minimal_layout(palette: dict) -> dict:
 # Bölünmüş düzen: üstte fotoğraf, altta renkli blok + metinler.
 _SPLIT_ELEMENTS: list[dict] = [
     {"type": "block", "x": 0.0, "y": 0.56, "w": 1.0, "h": 0.44, "bg": "@background"},
-    {"type": "text", "key": "title", "x": 0.5, "y": 0.635, "size": 72, "bold": True, "color": "@primary"},
+    {"type": "text", "key": "title", "x": 0.5, "y": 0.635, "size": 72, "bold": True, "color": "@primary", "max_lines": 2},
     {"type": "text", "key": "subtitle", "x": 0.5, "y": 0.69, "size": 34, "color": "@text"},
     {"type": "chips", "key": "dates", "x": 0.5, "y": 0.745, "size": 28, "bg": "@primary", "color": "@text"},
     {"type": "text", "key": "price_label", "x": 0.5, "y": 0.825, "size": 56, "bold": True, "color": "@text"},
@@ -169,20 +169,23 @@ def ensure_default_templates(db: Session) -> int:
 
     created = 0
     for theme, builder in theme_defs:
-        exists = db.execute(
-            select(Template.id).where(Template.name == theme["name"])
-        ).first()
-        if exists:
-            continue
-        db.add(
-            Template(
-                name=theme["name"],
-                category="instagram_post",
-                format={"width": 1080, "height": 1350},
-                layout=builder(theme["palette"]),
+        layout = builder(theme["palette"])
+        existing = db.execute(
+            select(Template).where(Template.name == theme["name"])
+        ).scalars().first()
+        if existing is not None:
+            # Şablon düzeni koddan türetilir; mevcut kaydı güncel tut (sürüm yükseltmesi).
+            existing.layout = layout
+        else:
+            db.add(
+                Template(
+                    name=theme["name"],
+                    category="instagram_post",
+                    format={"width": 1080, "height": 1350},
+                    layout=layout,
+                )
             )
-        )
-        created += 1
+            created += 1
     db.commit()
     return created
 

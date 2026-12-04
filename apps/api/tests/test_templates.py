@@ -10,6 +10,8 @@ from app.services import design as design_service
 from app.services import project as project_service
 from app.services import templates as template_service
 from app.services.template_render import (
+    _MEASURE,
+    _fit_text,
     build_ora,
     placeholder_hero,
     render_layers,
@@ -191,6 +193,15 @@ def test_list_and_delete_designs(client: TestClient) -> None:
 
     assert client.delete(f"/api/v1/designs/{design['id']}").status_code == 204
     assert client.get(f"/api/v1/designs?project_id={project_id}").json() == []
+
+
+def test_fit_text_wraps_and_shrinks() -> None:
+    lines, size = _fit_text(
+        _MEASURE, "KARS-ERZURUM DOĞU EKSPRESI TURU", 92, True, 972, max_lines=2
+    )
+    assert len(lines) <= 2
+    assert size <= 92
+    assert " ".join(lines).split() == "KARS-ERZURUM DOĞU EKSPRESI TURU".split()
 
 
 def test_adapt_layout_formats() -> None:

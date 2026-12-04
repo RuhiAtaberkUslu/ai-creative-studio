@@ -20,6 +20,9 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
 
 WHITE = "#FFFFFF"
 
+# Metin genişliği ölçümü için (SVG ihracında sığdırma).
+_MEASURE = ImageDraw.Draw(Image.new("L", (4, 4)))
+
 
 def _hex(color: str) -> tuple[int, int, int]:
     value = color.lstrip("#")
@@ -72,6 +75,62 @@ def _draw_centered(
     if shadow:
         draw.text((x + 3, y + 3), text, font=font, fill=(0, 0, 0))
     draw.text((x, y), text, font=font, fill=fill)
+
+
+def _wrap_lines(draw: ImageDraw.ImageDraw, text: str, font, max_width: float) -> list[str]:
+    words = str(text).split()
+    if not words:
+        return [""]
+    lines: list[str] = []
+    current = ""
+    for word in words:
+        trial = f"{current} {word}".strip()
+        if not current or _bbox(draw, trial, font)[2] <= max_width:
+            current = trial
+        else:
+            lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
+    return lines
+
+
+def _fit_text(
+    draw: ImageDraw.ImageDraw, text: str, base_size: int, bold: bool, max_width: float,
+    max_lines: int = 3, min_size: int = 16,
+) -> tuple[list[str], int]:
+    """Metni max_width'e sığdıracak punto ve satırları bulur (gerekirse küçültür)."""
+    text = str(text)
+    for size in range(int(base_size), min_size - 1, -2):
+        font = _font(size, bold)
+        lines = _wrap_lines(draw, text, font, max_width)
+        if len(lines) <= max_lines and all(
+            _bbox(draw, line, font)[2] <= max_width for line in lines
+        ):
+            return lines, size
+    font = _font(min_size, bold)
+    return _wrap_lines(draw, text, font, max_width), min_size
+
+
+def _fit_size(
+    draw: ImageDraw.ImageDraw, text: str, base_size: int, bold: bool, max_width: float,
+    min_size: int = 16,
+) -> int:
+    for size in range(int(base_size), min_size - 1, -2):
+        if _bbox(draw, str(text), _font(size, bold))[2] <= max_width:
+            return size
+    return min_size
+
+
+def _draw_lines(
+    draw: ImageDraw.ImageDraw, cx: int, cy: int, lines: list[str], font,
+    color: tuple[int, int, int], shadow: bool, line_ratio: float = 1.12,
+) -> None:
+    line_h = int(font.size * line_ratio)
+    total = line_h * len(lines)
+    start = cy - total // 2 + line_h // 2
+    for index, line in enumerate(lines):
+        _draw_centered(draw, cx, start + index * line_h, line, font, color, shadow)
 
 
 def _gradient_overlay(canvas: Image.Image, rect: tuple[int, int, int, int]) -> Image.Image:
@@ -165,17 +224,23 @@ def render_post(
         elif kind == "text":
             text = str(data.get(element["key"], "") or "")
             if text:
-                _draw_centered(
-                    draw, cx, cy, text, _font(size, bold), color, element.get("shadow", False)
+                max_w = width * float(element.get("max_width", 0.9))
+                lines, fsize = _fit_text(
+                    draw, text, size, bold, max_w, max_lines=int(element.get("max_lines", 3))
+                )
+                _draw_lines(
+                    draw, cx, cy, lines, _font(fsize, bold), color, element.get("shadow", False)
                 )
 
         elif kind == "band":
             text = str(data.get(element["key"], "") or "")
             if text:
-                font = _font(size, bold)
-                box = _bbox(draw, text, font)
                 pad_x = int(element.get("pad_x", 40) * scale)
                 pad_y = int(element.get("pad_y", 16) * scale)
+                max_w = width * float(element.get("max_width", 0.94))
+                size2 = _fit_size(draw, text, size, bold, max_w - pad_x * 2)
+                font = _font(size2, bold)
+                box = _bbox(draw, text, font)
                 bw = box[2] - box[0] + pad_x * 2
                 bh = box[3] - box[1] + pad_y * 2
                 radius = int(element.get("radius", 18) * scale)
@@ -209,11 +274,18 @@ def render_post(
         elif kind == "price":
             duration = str(data.get(element.get("duration_key", "duration_label"), "") or "")
             price = str(data.get(element.get("price_key", "price_label"), "") or "")
-            font = _font(size, True)
-            price_font = _font(int(size * 1.15), True)
             pad_x = int(element.get("pad_x", 40) * scale)
             pad_y = int(element.get("pad_y", 20) * scale)
             gap = int(30 * scale)
+            max_w = width * float(element.get("max_width", 0.94))
+            font = _font(size, True)
+            price_font = _font(int(size * 1.15), True)
+            while size > 16:
+                if _bbox(draw, duration, font)[2] + _bbox(draw, price, price_font)[2] + pad_x * 2 + gap <= max_w:
+                    break
+                size -= 2
+                font = _font(size, True)
+                price_font = _font(int(size * 1.15), True)
             dw = _bbox(draw, duration, font)[2]
             pw = _bbox(draw, price, price_font)[2]
             bw = dw + pw + pad_x * 2 + gap
@@ -239,16 +311,17 @@ def render_post(
         elif kind == "contact":
             phone = str(data.get(element.get("phone_key", "phone"), "") or "")
             whatsapp = str(data.get(element.get("whatsapp_key", "whatsapp"), "") or "")
-            font = _font(size, True)
             pad = int(40 * scale)
             bh = int(element.get("height", 96) * scale)
             right = (width // 2 - pad) if element.get("half") else (width - pad)
+            text = f"Tel: {phone}     WhatsApp: {whatsapp}".strip()
+            size2 = _fit_size(draw, text, size, True, (right - pad) - int(40 * scale))
+            font = _font(size2, True)
             draw.rounded_rectangle(
                 [pad, cy - bh // 2, right, cy + bh // 2],
                 radius=int(24 * scale),
                 fill=bg,
             )
-            text = f"\u260e {phone}    \U0001F4AC {whatsapp}".strip()
             _draw_centered(draw, (pad + right) // 2, cy, text, font, color)
 
     buffer = io.BytesIO()
@@ -391,8 +464,16 @@ def render_layered_svg(
         elif kind == "text":
             text = str(data.get(element.get("key"), "") or "")
             if text:
-                label = f"Metin: {text[:24]}"
-                layers.append(_svg_text(label, text, cx, cy, size, bold, color))
+                max_w = width * float(element.get("max_width", 0.9))
+                lines, fsize = _fit_text(
+                    _MEASURE, text, size, bold, max_w, max_lines=int(element.get("max_lines", 3))
+                )
+                line_h = int(fsize * 1.12)
+                start = cy - (line_h * len(lines)) / 2 + line_h / 2
+                for li, line in enumerate(lines):
+                    layers.append(
+                        _svg_text(f"Metin: {line[:24]}", line, cx, start + li * line_h, fsize, bold, color)
+                    )
         elif kind == "band":
             text = str(data.get(element.get("key"), "") or "")
             if text:
@@ -442,7 +523,7 @@ def render_layered_svg(
         elif kind == "contact":
             phone = str(data.get(element.get("phone_key", "phone"), "") or "")
             whatsapp = str(data.get(element.get("whatsapp_key", "whatsapp"), "") or "")
-            text = f"\u260e {phone}    \U0001F4AC {whatsapp}".strip()
+            text = f"Tel: {phone}     WhatsApp: {whatsapp}".strip()
             pad = 40 * scale
             bh = float(element.get("height", 96)) * scale
             bar_right = (width / 2 - pad) if element.get("half") else (width - pad)
