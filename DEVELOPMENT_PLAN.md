@@ -87,19 +87,19 @@ Durum etiketleri: `[ ]` bekliyor · `[~]` devam ediyor · `[x]` tamam.
   proje+tur+kampanya oluşturulup detay sayfası doğrulandı; tsc + eslint temiz.
 - **Kabul:** Tur bilgileri girilip kaydedilir; sürüm geçmişi tutulur.
 
-### Modül 1.6 — Dashboard
-- [ ] Son projeler
-- [ ] Aktif kampanyalar
-- [ ] Son üretilen tasarımlar
-- [ ] Bekleyen onaylar
-- [ ] Devam eden işler (`ai_jobs`)
-- [ ] Medya kütüphanesi özeti
-- [ ] Hızlı proje oluşturma
-- **Test:** Veri yokken boş durumlar doğru; veri eklenince gerçek sayımlar.
+### Modül 1.6 — Dashboard ✅ TAMAMLANDI
+- [x] `GET /api/v1/dashboard/summary` — gerçek DB sorgularıyla sayımlar
+- [x] Son projeler, aktif işler (ai_jobs), son medya, bekleyen onay/medya özeti
+- [x] Web dashboard: istatistik kartları, son projeler, aktif işler (ilerleme
+      çubuğu), son medya ızgarası, sistem durumu, hızlı proje oluşturma
+- [x] Marka/seçim sayımları ve aktif kampanya durumu
+- **Test (geçti):** 38 test — boş özet ve gerçek veri yansıması. Gerçek `curl`
+  ile marka+proje+medya oluşturulup dashboard sayfası doğrulandı; tsc + eslint temiz.
 - **Kabul:** **Sahte veri yok**; tüm kartlar gerçek DB sorgularından gelir.
 
-**PHASE 1 çıkış kriteri:** Beş servis çalışır, marka + proje + tur
-kaydedilir, medya yüklenir, dashboard gerçek veriyi gösterir, tüm testler geçer.
+**PHASE 1 çıkış kriteri (karşılandı):** Beş servis çalışır (`healthy`), marka +
+proje + tur + kampanya kaydedilir, medya yüklenir, dashboard gerçek veriyi
+gösterir, tüm testler (38) geçer.
 
 ---
 
