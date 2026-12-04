@@ -1,0 +1,151 @@
+# DEVELOPMENT PLAN — AI Creative Studio
+
+Her faz, **çalışır ve test edilmiş** modüllere bölünmüştür. Bir modül
+tamamlanmadan sonrakine geçilmez. Her modül sonunda kullanıcı onayı istenir.
+
+Durum etiketleri: `[ ]` bekliyor · `[~]` devam ediyor · `[x]` tamam.
+
+---
+
+## PHASE 1 — FOUNDATION
+
+### Modül 1.1 — Altyapı ve Monorepo İskeleti
+- [ ] `docker-compose.yml`: postgres, redis, api, web, worker servisleri
+- [ ] `apps/api/Dockerfile` ve `apps/web/Dockerfile`
+- [ ] FastAPI iskeleti: `main.py`, `/api/v1/health`, CORS, settings
+- [ ] Next.js iskeleti: App Router, Tailwind, temel layout + dark mode
+- [ ] Celery worker iskeleti + boş görev
+- [ ] `.env.example` → `.env` akışı dokümante
+- **Test:** `docker compose up` sonrası `/api/v1/health` 200, web 3000'de açılır,
+  worker "ready" loglar.
+- **Kabul:** Beş servis ayakta; health yeşil; konsol hatasız.
+
+### Modül 1.2 — Veritabanı Katmanı
+- [ ] `app/db/base.py`, `session.py`
+- [ ] Tüm Phase 1 modelleri (brands, brand_assets, brand_guidelines,
+      media_files, projects, tours, campaigns, templates, designs, ai_jobs,
+      ai_usage, approvals, versions, export_jobs, audit_logs)
+- [ ] Alembic kurulumu + ilk migration (`0001_initial`)
+- [ ] `alembic upgrade head` çalışır
+- **Test:** Migration sonrası tablolar oluşur; `pytest` ile model import +
+  temel CRUD testi.
+- **Kabul:** `\dt` tüm tabloları listeler; CRUD testleri geçer.
+
+### Modül 1.3 — Storage ve Medya Kaydı
+- [ ] `StorageBackend` arayüzü + `LocalStorage`
+- [ ] `media_files` servisi (kaydet, oku, sil, checksum)
+- [ ] Yükleme doğrulaması (MIME, boyut, uzantı)
+- [ ] Pillow ile thumbnail üretimi
+- [ ] `origin` ayrımı ve orijinal koruma kuralı
+- **Test:** Dosya yükleme endpoint'i; aynı dosyanın iki kez yüklenmesi
+  checksum ile yakalanır; orijinal üzerine yazma engellenir.
+- **Kabul:** Yüklenen görsel `data/originals/`, thumbnail `data/thumbs/`
+  altında; DB kaydı doğru `origin` ile.
+
+### Modül 1.4 — Brand Intelligence
+- [ ] Marka CRUD API + UI
+- [ ] Logo/alt logo/font/referans yükleme
+- [ ] Renk paleti editörü (HEX/RGB)
+- [ ] Tipografi kuralları ve ton-of-voice alanları
+- [ ] Beğenilen/reddedilen referans görseller
+- **Test:** Marka oluştur → varlık yükle → palet kaydet → rehber getir.
+- **Kabul:** Marka bilgileri kalıcı; UI'da görüntülenir ve güncellenir.
+
+### Modül 1.5 — Proje ve Tur Yönetimi
+- [ ] Proje CRUD
+- [ ] Tur CRUD (tüm tur alanları)
+- [ ] Kampanya (taslak) CRUD
+- [ ] Proje ↔ tur ↔ kampanya ilişkileri
+- [ ] Sürüm kaydı (`versions`) proje güncellemelerinde
+- **Test:** Tur oluştur, projeye bağla, güncelle, sürüm geçmişini doğrula.
+- **Kabul:** Tur bilgileri girilip kaydedilir; geçmiş tutulur.
+
+### Modül 1.6 — Dashboard
+- [ ] Son projeler
+- [ ] Aktif kampanyalar
+- [ ] Son üretilen tasarımlar
+- [ ] Bekleyen onaylar
+- [ ] Devam eden işler (`ai_jobs`)
+- [ ] Medya kütüphanesi özeti
+- [ ] Hızlı proje oluşturma
+- **Test:** Veri yokken boş durumlar doğru; veri eklenince gerçek sayımlar.
+- **Kabul:** **Sahte veri yok**; tüm kartlar gerçek DB sorgularından gelir.
+
+**PHASE 1 çıkış kriteri:** Beş servis çalışır, marka + proje + tur
+kaydedilir, medya yüklenir, dashboard gerçek veriyi gösterir, tüm testler geçer.
+
+---
+
+## PHASE 2 — AI DESIGN
+
+- **2.1 Provider sistemi:** `base.py` + `ProviderNotConfigured` + registry; metin
+  sağlayıcısı adapter'ı (Türkçe kalite testi).
+- **2.2 Brief oluşturucu:** tur verisinden brief; **tur gerçekleri değiştirilmez**.
+- **2.3 Görsel üretim:** ComfyUI adapter; workflow enjeksiyonu; `ai_jobs` + ilerleme.
+- **2.4 Tasarım şablonları:** Template Engine; logo/başlık/görsel/fiyat/tarih/CTA alanları.
+- **2.5 Format uyarlama:** 1080×1080, 1080×1350, 1080×1920, 1920×1080 ve özel boyutlar.
+- **2.6 Quality Control:** logo, renk, font, Türkçe karakter, tarih/fiyat, ölçü, okunabilirlik.
+- **Metin katmanı:** AI görselindeki yazı kullanılmaz; metin ayrı katman olarak basılır.
+
+**Test:** Aynı tur için post/story/ad üret; QC raporu; bozuk çıktı revizyon önerisi.
+
+---
+
+## PHASE 3 — CAMPAIGN & CATALOG
+
+- **3.1 One-Click Campaign Generator:** 16 adımlı akış (bkz. README §6)
+- **3.2 Reklam metinleri / slogan:** marka tonu ile
+- **3.3 Sosyal medya üretimi:** post + story + reels kapağı
+- **3.4 Broşür ve katalog:** çok sayfalı, tablo, fiyat listesi
+- **3.5 PDF export:** **Türkçe font gömme** + glyph testleri
+
+**Test:** Uçtan uca kampanya; PDF'te `ı İ ğ ş ç ö ü` doğru; aşamalar arası geri dönüş.
+
+---
+
+## PHASE 4 — MOTION STUDIO
+
+- **4.1 Storyboard:** sahne planlama
+- **4.2 Video sağlayıcı adapter'ı:** fotoğraftan video, AI video (yerel/bulut)
+- **4.3 Sahne üretimi + kamera hareketleri**
+- **4.4 Tipografi animasyonları + geçişler**
+- **4.5 Harita animasyonları, seslendirme, müzik**
+
+**Test:** Storyboard → sahneler → önizleme; her sahne ayrı iş.
+
+---
+
+## PHASE 5 — CUSTOM VIDEO EDITOR
+
+- **5.1 Editor UI iskeleti:** React, preview + timeline
+- **5.2 Track sistemi:** video / image / audio / text
+- **5.3 Scene manager + klip kesme/sıralama**
+- **5.4 Metin ve geçiş efektleri**
+- **5.5 Ses + hız değiştirme**
+- **5.6 Basit keyframe animasyonları**
+- **5.7 Aspect ratio + Export**
+- **5.8 FFmpeg render worker:** ayrı kuyruk, ilerleme, iptal
+
+**Test:** JSON proje formatı → FFmpeg render → çıktı doğrulama (süre, çözünürlük,
+fps, ses). Türkçe metin overlay testi.
+
+---
+
+## Riskler ve Bağımlılıklar
+
+| Bağımlılık | Etki | Durum |
+| --- | --- | --- |
+| Docker Desktop | Tüm çalıştırma/test | Kullanıcı kuracak (bloke) |
+| Metin AI sağlayıcısı | Phase 2 brief | Karar bekliyor |
+| Video AI sağlayıcısı | Phase 4 | Karar bekliyor |
+| ComfyUI çalışır durumda olması | Phase 2 görsel | Kullanıcıda mevcut |
+
+---
+
+## Çalışma Protokolü
+
+1. Modül başında yapılacaklar açıklanır.
+2. Kod yazılır.
+3. Testler çalıştırılır, hatalar düzeltilir.
+4. Tamamlanan iş dokümante edilir.
+5. **Sonraki modüle geçmeden kullanıcı onayı istenir.**
