@@ -8,6 +8,8 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.models.media import MediaFile
+from app.schemas.design import DesignRead, DesignRenderRequest
 from app.schemas.image import ImageGenerateRequest
 from app.schemas.job import JobCreated
 from app.schemas.project import (
@@ -22,10 +24,15 @@ from app.schemas.project import (
     TourUpdate,
     VersionRead,
 )
+from app.services import brand as brand_service
 from app.services import brief as brief_service
+from app.services import design as design_service
 from app.services import imagegen as imagegen_service
 from app.services import project as project_service
+from app.services import templates as template_service
 from app.services import version as version_service
+from app.storage import get_storage
+from app.storage.base import StorageBackend
 from app.tasks.brief import generate_brief_task
 from app.tasks.imagegen import generate_image_task
 
@@ -245,3 +252,49 @@ def generate_images(
     )
     generate_image_task.delay(str(job.id))
     return JobCreated(job_id=job.id, status=job.status)
+
+
+# --- Tasarım (şablon) render ---
+
+
+@router.post("/{project_id}/designs/render", response_model=DesignRead, status_code=201)
+def render_design(
+    project_id: uuid.UUID,
+    data: DesignRenderRequest,
+    db: Session = Depends(get_db),
+    storage: StorageBackend = Depends(get_storage),
+) -> DesignRead:
+    project = project_service.get_project_or_404(db, project_id)
+    template = template_service.get_template_or_404(db, data.template_id)
+    tour = (
+        project_service.get_tour_or_404(db, project, data.tour_id)
+        if data.tour_id
+        else None
+    )
+
+    hero_bytes = None
+    if data.hero_media_id:
+        media = db.get(MediaFile, data.hero_media_id)
+        if media is not None:
+            hero_bytes = storage.read(media.storage_key)
+
+    logo_bytes = None
+    if project.brand_id:
+        logo_media_id = brand_service.primary_logo_media_id(db, project.brand_id)
+        if logo_media_id:
+            logo_media = db.get(MediaFile, logo_media_id)
+            if logo_media is not None:
+                logo_bytes = storage.read(logo_media.storage_key)
+
+    design, _media = design_service.render_design(
+        db,
+        storage,
+        template=template,
+        project=project,
+        tour=tour,
+        campaign_id=data.campaign_id,
+        hero_bytes=hero_bytes,
+        logo_bytes=logo_bytes,
+        overrides=data.overrides,
+    )
+    return DesignRead.model_validate(design)

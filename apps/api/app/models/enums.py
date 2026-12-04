@@ -13,6 +13,7 @@ class MediaOrigin(str, Enum):
     ORIGINAL = "original"
     UPLOADED = "uploaded"
     AI_GENERATED = "ai_generated"
+    COMPOSED = "composed"
     EXPORT = "export"
 
 

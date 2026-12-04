@@ -1,0 +1,122 @@
+"""Tasarım render servisi.
+
+Tur verisi + şablon (tema) + hero görsel alır; Erova stilinde bir PNG üretir ve
+``designs`` + ``media_files`` (origin=``composed``) olarak kaydeder.
+
+Tur gerçekleri (fiyat, tarih, dahil/hariç) yalnızca kaydedilen tur verisinden
+gelir; burada dönüştürülür, uydurulmaz.
+"""
+
+from __future__ import annotations
+
+import uuid
+
+from sqlalchemy.orm import Session
+
+from app.models.design import Design
+from app.models.media import MediaFile
+from app.models.project import Project, Tour
+from app.models.template import Template
+from app.services.media import save_upload
+from app.services.template_render import placeholder_hero, render_post
+from app.storage.base import StorageBackend
+
+_MONTHS = {
+    1: "OCAK",
+    2: "ŞUBAT",
+    3: "MART",
+    4: "NİSAN",
+    5: "MAYIS",
+    6: "HAZİRAN",
+    7: "TEMMUZ",
+    8: "AĞUSTOS",
+    9: "EYLÜL",
+    10: "EKİM",
+    11: "KASIM",
+    12: "ARALIK",
+}
+
+
+def _format_price(price) -> str:
+    try:
+        value = float(price)
+    except (TypeError, ValueError):
+        return str(price)
+    return f"{value:,.0f}".replace(",", ".")
+
+
+def _format_date(value: str) -> str:
+    try:
+        year, month, day = str(value).split("-")
+        return f"{int(day):02d} {_MONTHS.get(int(month), '')}"
+    except (ValueError, AttributeError):
+        return str(value)
+
+
+def build_design_data(tour: Tour | None, overrides: dict | None = None) -> dict:
+    data: dict = {}
+    if tour is not None:
+        data["title"] = (tour.name or "").upper()
+        data["subtitle"] = tour.destination or ""
+        if tour.duration_days:
+            data["duration_label"] = f"{tour.duration_days} GÜN 1 GECE".upper()
+        if tour.price is not None:
+            data["price_label"] = f"{_format_price(tour.price)}₺"
+
+        booking = tour.booking_info or {}
+        data["phone"] = booking.get("phone", "")
+        data["whatsapp"] = booking.get("whatsapp", "")
+        dates = booking.get("departure_dates") or []
+        data["dates"] = [_format_date(d) for d in dates]
+
+    if overrides:
+        data.update({k: v for k, v in overrides.items() if v not in (None, "")})
+    return data
+
+
+def render_design(
+    db: Session,
+    storage: StorageBackend,
+    *,
+    template: Template,
+    project: Project,
+    tour: Tour | None,
+    campaign_id: uuid.UUID | None = None,
+    hero_bytes: bytes | None = None,
+    logo_bytes: bytes | None = None,
+    overrides: dict | None = None,
+) -> tuple[Design, MediaFile]:
+    layout = template.layout or {}
+    width = int(layout.get("width", 1080))
+    height = int(layout.get("height", 1350))
+
+    data = build_design_data(tour, overrides)
+    hero = hero_bytes or placeholder_hero(width, height)
+
+    png = render_post(layout, data, hero_bytes=hero, logo_bytes=logo_bytes)
+
+    media, _ = save_upload(
+        db,
+        storage,
+        data=png,
+        filename=f"design_{template.name}.png",
+        content_type="image/png",
+        origin="composed",
+        project_id=project.id,
+        source_provider="template",
+    )
+
+    design = Design(
+        project_id=project.id,
+        campaign_id=campaign_id,
+        template_id=template.id,
+        media_file_id=media.id,
+        kind="post",
+        format={"width": width, "height": height},
+        layers={"data": data, "template": template.name},
+        status="draft",
+    )
+    db.add(design)
+    db.commit()
+    db.refresh(design)
+    return design, media

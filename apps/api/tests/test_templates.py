@@ -1,0 +1,111 @@
+"""Şablon (tema) ve tasarım render testleri."""
+
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.schemas.project import ProjectCreate, TourCreate
+from app.services import design as design_service
+from app.services import project as project_service
+from app.services import templates as template_service
+from app.services.template_render import placeholder_hero, render_post
+from app.storage.local import LocalStorage
+
+
+def test_ensure_default_templates_idempotent(session: Session) -> None:
+    created = template_service.ensure_default_templates(session)
+    assert created >= 6
+
+    again = template_service.ensure_default_templates(session)
+    assert again == 0
+
+    items = template_service.list_templates(session)
+    assert len(items) >= 6
+    assert all(item.layout.get("palette") for item in items)
+
+
+def test_render_post_produces_png() -> None:
+    layout = template_service.build_layout(
+        template_service.DEFAULT_THEMES[0]["palette"]
+    )
+    png = render_post(
+        layout, template_service.sample_data(), hero_bytes=placeholder_hero(1080, 1350)
+    )
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_render_design_creates_composed_media(session: Session, tmp_path) -> None:
+    template_service.ensure_default_templates(session)
+    template = template_service.list_templates(session)[0]
+
+    project = project_service.create_project(
+        session, ProjectCreate(name="Design Projesi", project_type="single")
+    )
+    tour = project_service.create_tour(
+        session,
+        project,
+        TourCreate(
+            name="Kars-Erzurum Turu",
+            destination="Kars / Erzurum",
+            duration_days=2,
+            price="7750.00",
+            currency="TRY",
+            booking_info={
+                "phone": "0850 303 01 60",
+                "whatsapp": "0532 490 16 16",
+                "departure_dates": ["2027-01-09", "2027-01-23"],
+            },
+        ),
+    )
+
+    storage = LocalStorage(tmp_path)
+    design, media = design_service.render_design(
+        session, storage, template=template, project=project, tour=tour
+    )
+
+    assert media.origin == "composed"
+    assert storage.exists(media.storage_key)
+    assert design.layers["data"]["price_label"] == "7.750₺"
+    assert design.layers["data"]["dates"] == ["09 OCAK", "23 OCAK"]
+    assert design.format == {"width": 1080, "height": 1350}
+
+
+# --- API ---
+
+
+def test_templates_seed_and_list(client: TestClient) -> None:
+    client.post("/api/v1/templates/seed")
+    response = client.get("/api/v1/templates")
+    assert response.status_code == 200
+    items = response.json()
+    assert len(items) >= 6
+    assert items[0]["palette"]["primary"].startswith("#")
+
+
+def test_template_preview_png(client: TestClient) -> None:
+    client.post("/api/v1/templates/seed")
+    template_id = client.get("/api/v1/templates").json()[0]["id"]
+    response = client.get(f"/api/v1/templates/{template_id}/preview.png")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/png"
+    assert response.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_render_design_endpoint(client: TestClient) -> None:
+    client.post("/api/v1/templates/seed")
+    template_id = client.get("/api/v1/templates").json()[0]["id"]
+    project_id = client.post(
+        "/api/v1/projects", json={"name": "P", "project_type": "single"}
+    ).json()["id"]
+
+    response = client.post(
+        f"/api/v1/projects/{project_id}/designs/render",
+        json={"template_id": template_id},
+    )
+    assert response.status_code == 201
+    media_id = response.json()["media_file_id"]
+
+    media = client.get(f"/api/v1/media/{media_id}").json()
+    assert media["origin"] == "composed"
+    assert media["category"] == "image"

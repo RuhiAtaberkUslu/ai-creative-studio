@@ -141,9 +141,21 @@ gösterir, tüm testler (38) geçer.
   - Not: `brief` üretimi şu an senkron worker görevi; **SSE ile canlı akış** ve
     görsel üretimi (2.3) için ortak iş altyapısı hazır.
 - **2.3 Görsel üretim:** ComfyUI adapter; workflow enjeksiyonu; `ai_jobs` + ilerleme.
-- **2.4 Tasarım şablonları:** Template Engine; logo/başlık/görsel/fiyat/tarih/CTA alanları.
-  Hedef stil: [`docs/DESIGN_LANGUAGE.md`](docs/DESIGN_LANGUAGE.md) (Erova Travel
-  Doğu Ekspresi örnek postu — poster bölgeleri + caption yapısı).
+- **2.4 Tasarım şablonları:** Template Engine; logo/başlık/görsel/fiyat/tarih/CTA alanları. ✅ TAMAMLANDI
+  - [x] **Tema sistemi**: palette (`@primary`, `@text`…) tabanlı düzen; **6 seçilebilir
+        tema** (Erova Kırmızı, Akdeniz Mavi, Zümrüt Yeşil, Gece Moru, Sıcak Turuncu, Altın)
+  - [x] **Pillow render motoru**: hero (cover+gölge), script başlık, ana başlık,
+        alt başlık bandı, tarih çipleri, vurgu bandı, fiyat kutusu, logo, iletişim barı
+  - [x] `composed` medya origin'i; `designs` + `media_files` kaydı
+  - [x] API: `GET /templates`, `POST /templates/seed`, `GET /templates/{id}/preview.png`,
+        `POST /projects/{id}/designs/render` (tur verisi + tema → gerçek post)
+  - [x] **Tasarım Stüdyosu** arayüzü (`/studio`): tema galerisi (canlı önizleme
+        küçük resimleri), proje/tur seçimi, alan override'ları, sonuç önizlemesi
+  - **Test (geçti):** 70 test — tema idempotent seed, PNG üretimi, design/composed
+        media, preview, render endpoint. **Gerçek render:** Erova projesi için post
+        üretildi (7.750₺, tarihler, iletişim barı doğru).
+  - Hedef stil: [`docs/DESIGN_LANGUAGE.md`](docs/DESIGN_LANGUAGE.md).
+  - Not: Hero şimdilik geçici gradyan; ComfyUI modeli inince AI hero ile test edilecek.
 - **2.5 Format uyarlama:** 1080×1080, 1080×1350, 1080×1920, 1920×1080 ve özel boyutlar.
 - **2.6 Quality Control:** logo, renk, font, Türkçe karakter, tarih/fiyat, ölçü, okunabilirlik.
 - **Metin katmanı:** AI görselindeki yazı kullanılmaz; metin ayrı katman olarak basılır.

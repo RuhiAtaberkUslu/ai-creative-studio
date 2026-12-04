@@ -47,6 +47,7 @@ ORIGIN_FOLDER = {
     MediaOrigin.ORIGINAL.value: "originals",
     MediaOrigin.UPLOADED.value: "originals",
     MediaOrigin.AI_GENERATED.value: "generated",
+    MediaOrigin.COMPOSED.value: "designs",
     MediaOrigin.EXPORT.value: "exports",
 }
 

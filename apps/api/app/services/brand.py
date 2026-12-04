@@ -150,6 +150,15 @@ def primary_logo_asset_id(db: Session, brand_id: uuid.UUID) -> uuid.UUID | None:
     return db.execute(stmt).scalars().first()
 
 
+def primary_logo_media_id(db: Session, brand_id: uuid.UUID) -> uuid.UUID | None:
+    stmt = select(BrandAsset.media_file_id).where(
+        BrandAsset.brand_id == brand_id,
+        BrandAsset.kind == BrandAssetKind.LOGO.value,
+        BrandAsset.is_primary.is_(True),
+    )
+    return db.execute(stmt).scalars().first()
+
+
 def list_brand_assets(db: Session, brand: Brand, *, kind: str | None = None) -> list[BrandAsset]:
     stmt = select(BrandAsset).where(BrandAsset.brand_id == brand.id)
     if kind:

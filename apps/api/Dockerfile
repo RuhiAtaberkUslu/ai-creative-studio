@@ -6,8 +6,9 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
 # FFmpeg: video/render motoru (worker). curl: healthcheck.
+# fonts-dejavu-core: Türkçe karakter ve ₺ (U+20BA) desteği (şablon render).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg curl \
+    && apt-get install -y --no-install-recommends ffmpeg curl fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
