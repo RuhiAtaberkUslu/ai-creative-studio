@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models.media import MediaFile
+from app.models.project import Tour
 from app.schemas.design import DesignRead, DesignRenderRequest
 from app.schemas.image import ImageGenerateRequest
 from app.schemas.job import JobCreated
@@ -26,6 +27,7 @@ from app.schemas.project import (
 )
 from app.services import brand as brand_service
 from app.services import brief as brief_service
+from app.services import caption as caption_service
 from app.services import design as design_service
 from app.services import imagegen as imagegen_service
 from app.services import project as project_service
@@ -228,6 +230,16 @@ def get_campaign_brief(
     project = project_service.get_project_or_404(db, project_id)
     campaign = project_service.get_campaign_or_404(db, project, campaign_id)
     return campaign.brief or {}
+
+
+@router.get("/{project_id}/campaigns/{campaign_id}/caption", response_model=dict)
+def get_campaign_caption(
+    project_id: uuid.UUID, campaign_id: uuid.UUID, db: Session = Depends(get_db)
+) -> dict:
+    project = project_service.get_project_or_404(db, project_id)
+    campaign = project_service.get_campaign_or_404(db, project, campaign_id)
+    tour = db.get(Tour, campaign.tour_id) if campaign.tour_id else None
+    return {"caption": caption_service.build_caption(tour, campaign)}
 
 
 # --- Görsel üretimi ---

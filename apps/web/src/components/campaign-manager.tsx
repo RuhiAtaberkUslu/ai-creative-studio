@@ -84,6 +84,8 @@ function CampaignRow({
 }) {
   const [brief, setBrief] = useState<Brief | null>(null);
   const [open, setOpen] = useState(false);
+  const [caption, setCaption] = useState<string | null>(null);
+  const [captionOpen, setCaptionOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -133,6 +135,26 @@ function CampaignRow({
     }
   }
 
+  async function toggleCaption() {
+    if (captionOpen) {
+      setCaptionOpen(false);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const data = await api.get<{ caption: string }>(
+        `/api/v1/projects/${projectId}/campaigns/${campaign.id}/caption`,
+      );
+      setCaption(data.caption);
+      setCaptionOpen(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Metin yüklenemedi");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <li className="rounded-lg border border-border bg-surface-2 p-3">
       <div className="flex items-start justify-between gap-3">
@@ -160,11 +182,38 @@ function CampaignRow({
           >
             {open ? "Gizle" : "Göster"}
           </button>
+          <button
+            type="button"
+            onClick={toggleCaption}
+            disabled={busy}
+            className="rounded-md border border-border px-3 py-1.5 hover:bg-surface disabled:opacity-50"
+          >
+            {captionOpen ? "Metni gizle" : "Paylaşım metni"}
+          </button>
         </div>
       </div>
       {progress ? <p className="mt-2 text-xs text-accent">{progress}</p> : null}
       {error ? <p className="mt-2 text-xs text-danger">{error}</p> : null}
       {open && brief ? <BriefView brief={brief} /> : null}
+      {captionOpen && caption ? (
+        <div className="mt-3 rounded-lg border border-border bg-background p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs uppercase tracking-wide text-muted">
+              Paylaşım metni
+            </span>
+            <button
+              type="button"
+              onClick={() => navigator.clipboard?.writeText(caption)}
+              className="text-xs text-accent hover:underline"
+            >
+              Kopyala
+            </button>
+          </div>
+          <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed">
+            {caption}
+          </pre>
+        </div>
+      ) : null}
     </li>
   );
 }
