@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { MotionRenderButton } from "@/components/motion-render-button";
 import { StudioSidebar } from "@/components/studio-sidebar";
-import { serverGet } from "@/lib/api";
+import { mediaContentUrl, serverGet } from "@/lib/api";
 
 type Scene = {
   index: number;
@@ -24,6 +25,7 @@ type Video = {
   duration_ms: number | null;
   timeline: { storyboard?: Storyboard };
   status: string;
+  output_file_id: string | null;
   created_at: string;
 };
 
@@ -66,6 +68,16 @@ function VideoCard({ video }: { video: Video }) {
         </ol>
       ) : (
         <p className="text-sm text-muted">Storyboard yok.</p>
+      )}
+
+      {video.output_file_id ? (
+        <video
+          controls
+          src={mediaContentUrl(video.output_file_id)}
+          className="mt-4 w-full rounded-lg border border-border"
+        />
+      ) : (
+        <MotionRenderButton videoId={video.id} />
       )}
     </article>
   );

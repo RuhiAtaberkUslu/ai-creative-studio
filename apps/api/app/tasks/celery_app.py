@@ -20,6 +20,7 @@ celery_app = Celery(
         "app.tasks.imagegen",
         "app.tasks.oneclick",
         "app.tasks.storyboard",
+        "app.tasks.motion",
     ],
 )
 

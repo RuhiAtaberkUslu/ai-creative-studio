@@ -26,3 +26,7 @@ class VideoRead(BaseModel):
 class StoryboardRequest(BaseModel):
     campaign_id: uuid.UUID | None = None
     tour_id: uuid.UUID | None = None
+
+
+class MotionRenderRequest(BaseModel):
+    generate_scenes: bool = False

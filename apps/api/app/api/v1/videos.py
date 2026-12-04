@@ -11,7 +11,10 @@ from sqlalchemy.orm import Session
 from app.core.errors import NotFoundError
 from app.db.session import get_db
 from app.models.video import Video
-from app.schemas.video import VideoRead
+from app.schemas.job import JobCreated
+from app.schemas.video import MotionRenderRequest, VideoRead
+from app.services import motion as motion_service
+from app.tasks.motion import render_video_task
 
 router = APIRouter(prefix="/videos", tags=["videos"])
 
@@ -34,3 +37,15 @@ def get_video(video_id: uuid.UUID, db: Session = Depends(get_db)) -> VideoRead:
     if video is None:
         raise NotFoundError("Video bulunamadı.")
     return VideoRead.model_validate(video)
+
+
+@router.post("/{video_id}/render", response_model=JobCreated, status_code=202)
+def render_video(
+    video_id: uuid.UUID, data: MotionRenderRequest, db: Session = Depends(get_db)
+) -> JobCreated:
+    video = db.get(Video, video_id)
+    if video is None:
+        raise NotFoundError("Video bulunamadı.")
+    job = motion_service.create_motion_job(db, video, data.generate_scenes)
+    render_video_task.delay(str(job.id))
+    return JobCreated(job_id=job.id, status=job.status)
