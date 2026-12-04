@@ -224,6 +224,35 @@ def _outro_image(logo_bytes: bytes | None, contact: str, width: int, height: int
     return buffer.getvalue()
 
 
+def _intro_image(logo_bytes: bytes | None, title: str, width: int, height: int, accent: tuple[int, int, int]) -> bytes:
+    base = Image.new("RGB", (width, height), (12, 15, 22))
+    draw = ImageDraw.Draw(base)
+    for y in range(height):
+        t = y / height
+        draw.line([(0, y), (width, y)], fill=(int(12 + 16 * t),) * 3)
+    if logo_bytes:
+        logo = Image.open(io.BytesIO(logo_bytes)).convert("RGBA")
+        target_h = int(height * 0.11)
+        ratio = target_h / logo.height
+        logo = logo.resize((int(logo.width * ratio), target_h))
+        base.paste(logo, ((width - logo.width) // 2, int(height * 0.32)), logo)
+    if title:
+        measure = ImageDraw.Draw(Image.new("L", (4, 4)))
+        size = int(width * 0.085)
+        for _ in range(40):
+            font = _font(size, True, "display")
+            if measure.textbbox((0, 0), title, font=font)[2] <= width * 0.86 or size <= 26:
+                break
+            size -= 4
+        box = measure.textbbox((0, 0), title, font=font)
+        draw.text(((width - (box[2] - box[0])) // 2 - box[0], int(height * 0.46)), title, font=font, fill=(255, 255, 255))
+        bar_w = int(width * 0.18)
+        draw.rectangle([(width - bar_w) // 2, int(height * 0.44), (width + bar_w) // 2, int(height * 0.44) + 6], fill=accent)
+    buffer = io.BytesIO()
+    base.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
 def _run(cmd: list[str]) -> None:
     result = subprocess.run(cmd, capture_output=True)
     if result.returncode != 0:
@@ -234,10 +263,14 @@ def _run(cmd: list[str]) -> None:
         )
 
 
-def _segment(image_path: Path, extra: str, duration: float, width: int, height: int, zoom_in: bool, out_path: Path) -> None:
+def _segment(image_path: Path, extra: str, duration: float, width: int, height: int, zoom_in: bool, out_path: Path, zoom_speed: float = 0.0016) -> None:
     ffmpeg = get_settings().ffmpeg_path
     frames = max(1, int(duration * FPS))
-    zoom = "min(zoom+0.0016,1.28)" if zoom_in else "if(lte(zoom,1.0),1.28,max(1.001,zoom-0.0016))"
+    zoom = (
+        f"min(zoom+{zoom_speed},1.28)"
+        if zoom_in
+        else f"if(lte(zoom,1.0),1.28,max(1.001,zoom-{zoom_speed}))"
+    )
     chain = (
         f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},"
         f"zoompan=z='{zoom}':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={width}x{height}:fps={FPS}"
@@ -264,7 +297,7 @@ def _segment_clip(clip_path: Path, extra: str, duration: float, width: int, heig
     ])
 
 
-def _xfade(segments: list[Path], durations: list[float], out_path: Path) -> None:
+def _xfade(segments: list[Path], durations: list[float], transitions: list[str], out_path: Path) -> None:
     ffmpeg = get_settings().ffmpeg_path
     if len(segments) == 1:
         _run([ffmpeg, "-y", "-i", str(segments[0]), "-c:v", "libx264", "-preset", "veryfast",
@@ -278,7 +311,10 @@ def _xfade(segments: list[Path], durations: list[float], out_path: Path) -> None
     offset = durations[0] - FADE
     for index in range(1, len(segments)):
         label = f"x{index}"
-        parts.append(f"[{prev}][{index}:v]xfade=transition=fade:duration={FADE}:offset={offset:.3f}[{label}]")
+        transition = transitions[index] if index < len(transitions) else "fade"
+        parts.append(
+            f"[{prev}][{index}:v]xfade=transition={transition}:duration={FADE}:offset={offset:.3f}[{label}]"
+        )
         prev = label
         offset += durations[index] - FADE
     _run([ffmpeg, "-y", *inputs, "-filter_complex", ";".join(parts), "-map", f"[{prev}]",
@@ -293,6 +329,7 @@ def render_motion(
         work = Path(tmp)
         segments: list[Path] = []
         durations: list[float] = []
+        transitions: list[str] = []
         for index, scene in enumerate(scenes):
             duration = float(scene["duration"])
             extras: list[str] = []
@@ -310,12 +347,14 @@ def render_motion(
             else:
                 image_path = work / f"img_{index}.png"
                 image_path.write_bytes(scene["media"])
-                _segment(image_path, extra, duration, width, height, scene.get("zoom_in", True), segment)
+                _segment(image_path, extra, duration, width, height, scene.get("zoom_in", True), segment,
+                         scene.get("zoom_speed", 0.0016))
             segments.append(segment)
             durations.append(duration)
+            transitions.append(scene.get("transition", "fade"))
 
         combined = work / "combined.mp4"
-        _xfade(segments, durations, combined)
+        _xfade(segments, durations, transitions, combined)
         if music:
             music_path = work / "music.bin"
             music_path.write_bytes(music)
@@ -397,6 +436,13 @@ def run_motion_job(
     try:
         accent = _accent(db, project)
         hero = _project_hero(db, active_storage, video.project_id)
+        logo_bytes = None
+        if project and project.brand_id:
+            logo_id = brand_service.primary_logo_media_id(db, project.brand_id)
+            if logo_id:
+                logo_media = db.get(MediaFile, logo_id)
+                if logo_media is not None:
+                    logo_bytes = active_storage.read(logo_media.storage_key)
         music = None
         if params.get("music_media_id"):
             music_media = db.get(MediaFile, uuid.UUID(params["music_media_id"]))
@@ -411,6 +457,13 @@ def run_motion_job(
                 select(Tour).where(Tour.project_id == video.project_id)
                 .order_by(Tour.created_at.desc()).limit(1)
             ).scalars().first()
+        intro_title = tour.name.upper() if (tour and tour.name) else ""
+        scenes.append({
+            "media": _intro_image(logo_bytes, intro_title, width, height, accent),
+            "kind": "image", "words": [], "accent": accent, "duration": 2.4,
+            "zoom_in": True, "zoom_speed": 0.0022, "transition": "fade",
+        })
+
         for index, scene in enumerate(scene_specs):
             mark_running(db, job, f"Sahne {index + 1}/{total} üretiliyor", 10 + int(70 * index / total))
             db.commit()
@@ -426,6 +479,7 @@ def run_motion_job(
                 scenes.append({
                     "media": map_png, "kind": "image", "words": words, "accent": accent,
                     "duration": duration, "zoom_in": True, "map": {"p0": p0, "p1": p1},
+                    "transition": "smoothleft",
                 })
                 continue
 
@@ -470,9 +524,12 @@ def run_motion_job(
                 buffer = io.BytesIO()
                 media_bytes.save(buffer, format="PNG")
                 media_bytes = buffer.getvalue()
+            transition = {"map": "smoothleft", "cta": "fadeblack"}.get(scene_type, "slideleft")
+            zoom_speed = {"hook": 0.0022, "info": 0.0013}.get(scene_type, 0.0016)
             scenes.append({
                 "media": media_bytes, "kind": kind, "words": words, "accent": accent,
                 "duration": duration, "zoom_in": index % 2 == 0,
+                "transition": transition, "zoom_speed": zoom_speed,
             })
 
         # Kapanış kartı
@@ -480,16 +537,10 @@ def run_motion_job(
         phone = ((tour.booking_info or {}) if tour else {}).get("phone")
         if phone:
             contact = f"Rezervasyon: {phone}"
-        logo_bytes = None
-        if project and project.brand_id:
-            logo_id = brand_service.primary_logo_media_id(db, project.brand_id)
-            if logo_id:
-                logo_media = db.get(MediaFile, logo_id)
-                if logo_media is not None:
-                    logo_bytes = active_storage.read(logo_media.storage_key)
         scenes.append({
             "media": _outro_image(logo_bytes, contact, width, height, accent),
-            "kind": "image", "words": [], "accent": accent, "duration": 3.0, "zoom_in": True,
+            "kind": "image", "words": [], "accent": accent, "duration": 3.0,
+            "zoom_in": True, "zoom_speed": 0.0016, "transition": "fadeblack",
         })
 
         mark_running(db, job, "Sahneler birleştiriliyor (FFmpeg)", 86)
