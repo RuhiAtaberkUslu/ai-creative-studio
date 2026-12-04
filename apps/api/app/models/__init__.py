@@ -1,0 +1,36 @@
+"""Tüm modelleri tek yerden kaydeder.
+
+Alembic autogenerate ve ``Base.metadata`` için tüm modellerin import edilmesi
+gerekir.
+"""
+
+from app.db.base import Base
+from app.models.approval import Approval, AuditLog, Version
+from app.models.brand import Brand, BrandAsset, BrandGuideline
+from app.models.design import Design
+from app.models.export_job import ExportJob
+from app.models.job import AIJob, AIUsage
+from app.models.media import MediaFile
+from app.models.project import Campaign, Project, Tour
+from app.models.template import Template
+from app.models.video import Video
+
+__all__ = [
+    "Base",
+    "AIJob",
+    "AIUsage",
+    "Approval",
+    "AuditLog",
+    "Brand",
+    "BrandAsset",
+    "BrandGuideline",
+    "Campaign",
+    "Design",
+    "ExportJob",
+    "MediaFile",
+    "Project",
+    "Template",
+    "Tour",
+    "Version",
+    "Video",
+]

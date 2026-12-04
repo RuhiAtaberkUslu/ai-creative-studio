@@ -24,16 +24,20 @@ Durum etiketleri: `[ ]` bekliyor · `[~]` devam ediyor · `[x]` tamam.
   `connection()` ile çalışır. `celery[redis]` ekstrası (kombu `packaging`)
   gerekliydi.
 
-### Modül 1.2 — Veritabanı Katmanı
-- [ ] `app/db/base.py`, `session.py`
-- [ ] Tüm Phase 1 modelleri (brands, brand_assets, brand_guidelines,
-      media_files, projects, tours, campaigns, templates, designs, ai_jobs,
+### Modül 1.2 — Veritabanı Katmanı ✅ TAMAMLANDI
+- [x] `app/db/base.py`, `session.py` (+ `UUIDMixin`, `TimestampMixin`)
+- [x] Tüm Phase 1 modelleri (16 tablo: brands, brand_assets, brand_guidelines,
+      media_files, projects, tours, campaigns, templates, designs, videos, ai_jobs,
       ai_usage, approvals, versions, export_jobs, audit_logs)
-- [ ] Alembic kurulumu + ilk migration (`0001_initial`)
-- [ ] `alembic upgrade head` çalışır
-- **Test:** Migration sonrası tablolar oluşur; `pytest` ile model import +
-  temel CRUD testi.
-- **Kabul:** `\dt` tüm tabloları listeler; CRUD testleri geçer.
+- [x] Alembic kurulumu + ilk migration (`c864b5e62bf3_initial_schema`)
+- [x] `alembic upgrade head` çalışır; `alembic current` = head
+- **Test (geçti):** 7 test — marka→proje→tur akışı + Türkçe karakterler, JSONB
+  varsayılanları, media `origin` ayrımı, CASCADE silme, slug tekilliği, API
+  health/root. Ayrı `*_test` veritabanı kullanılır.
+- **Kabul:** `\dt` 16 tabloyu listeler; `pytest` 7/7 geçer.
+- **Not:** Kolonlar VARCHAR + uygulama doğrulaması (yeni enum değeri migration
+  gerektirmez). Test istemcisi `httpx` için Starlette deprecation uyarısı var
+  (ileride `httpx2`'ye geçilecek).
 
 ### Modül 1.3 — Storage ve Medya Kaydı
 - [ ] `StorageBackend` arayüzü + `LocalStorage`
