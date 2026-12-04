@@ -37,11 +37,13 @@ def main() -> None:
     width, height = 1080, 1920
     duration = 6.0
     if mode == "upper":
-        anchor, scrim = 0.44, (0.52, 0.0, 240)
+        variant, scrim = "center", (0.52, 0.0, 240)
+    elif mode == "hero":
+        variant, scrim = "hero", (0.30, 1.0, 240)
     else:
-        anchor, scrim = 0.66, (0.30, 1.0, 240)
+        variant, scrim = "standard", (0.30, 1.0, 240)
     overlay_png, bar = compose_scene_overlay(
-        width=width, height=height, accent=ACCENT, anchor=anchor, **REFERENCE
+        width=width, height=height, accent=ACCENT, variant=variant, **REFERENCE
     )
     bg = open(bg_path, "rb").read()
     music = open(music_path, "rb").read() if music_path else None
