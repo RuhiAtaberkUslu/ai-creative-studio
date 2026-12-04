@@ -41,11 +41,14 @@ class Settings(BaseSettings):
     max_upload_mb: int = 50
 
     # --- AI sağlayıcıları ---
-    # Metin sağlayıcısı varsayılan olarak DEVRE DIŞI. Anahtar girilene kadar
-    # brief üretimi çalışmaz; sistem sahte çıktı üretmez.
-    text_provider: str = "disabled"
+    # Metin sağlayıcısı: yerel Ollama (varsayılan). Model ayarlanmazsa veya
+    # servis erişilemezse üretim DEVRE DIŞI kalır; sistem sahte çıktı üretmez.
+    text_provider: str = "ollama"
     text_provider_api_key: str = ""
     text_provider_model: str = ""
+    ollama_base_url: str = "http://host.docker.internal:11434"
+    ollama_model: str = "qwen3:30b"
+    ollama_timeout_seconds: int = 300
 
     # Yerel ComfyUI (görsel üretimi)
     comfyui_enabled: bool = True

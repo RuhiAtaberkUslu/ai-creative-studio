@@ -1,0 +1,51 @@
+"""AI sağlayıcı fabrikaları.
+
+Yapılandırmaya göre somut sağlayıcı döner. Somut sağlayıcı `ProviderNotConfigured`
+fırlatabilir; asla sahte üretim yapılmaz.
+"""
+
+from functools import lru_cache
+
+from app.core.config import get_settings
+from app.providers.base import (
+    ImageProvider,
+    ImageResult,
+    ProviderHealth,
+    TextProvider,
+    TextResult,
+)
+from app.providers.image import ComfyUIImageProvider, NoopImageProvider
+from app.providers.text import NoopTextProvider, OllamaTextProvider
+
+__all__ = [
+    "ImageProvider",
+    "ImageResult",
+    "ProviderHealth",
+    "TextProvider",
+    "TextResult",
+    "get_image_provider",
+    "get_text_provider",
+]
+
+
+@lru_cache
+def get_text_provider() -> TextProvider:
+    settings = get_settings()
+    if settings.text_provider == "ollama":
+        return OllamaTextProvider(
+            base_url=settings.ollama_base_url,
+            model=settings.ollama_model,
+            timeout=settings.ollama_timeout_seconds,
+        )
+    return NoopTextProvider()
+
+
+@lru_cache
+def get_image_provider() -> ImageProvider:
+    settings = get_settings()
+    if settings.comfyui_enabled:
+        return ComfyUIImageProvider(
+            base_url=settings.comfyui_base_url,
+            workflow_name=settings.comfyui_default_workflow,
+        )
+    return NoopImageProvider()

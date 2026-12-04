@@ -1,0 +1,111 @@
+"""Yerel Ollama metin sağlayıcısı."""
+
+from __future__ import annotations
+
+import contextlib
+
+import httpx
+
+from app.core.errors import ProviderNotConfigured, ProviderUnavailable
+from app.providers.base import ProviderHealth, TextProvider, TextResult
+
+
+class OllamaTextProvider(TextProvider):
+    name = "ollama"
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        model: str,
+        timeout: float = 300.0,
+        think: bool = False,
+        client: httpx.Client | None = None,
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self.timeout = timeout
+        self.think = think
+        self._client = client
+
+    def _client_ctx(self) -> contextlib.AbstractContextManager[httpx.Client]:
+        if self._client is not None:
+            return contextlib.nullcontext(self._client)
+        return httpx.Client(timeout=self.timeout)
+
+    def generate(
+        self,
+        prompt: str,
+        *,
+        system: str | None = None,
+        temperature: float = 0.7,
+        max_tokens: int | None = None,
+    ) -> TextResult:
+        if not self.model:
+            raise ProviderNotConfigured("Ollama modeli tanımlı değil (OLLAMA_MODEL).")
+
+        # qwen3 gibi modellerde düşünme (thinking) çıktısı ayrı tutulur ve
+        # ``/no_think`` yumuşak anahtarıyla yalnızca nihai yanıt alınır.
+        user_content = prompt
+        if not self.think and "qwen" in self.model.lower() and "/no_think" not in prompt:
+            user_content = f"{prompt} /no_think"
+
+        messages: list[dict] = []
+        if system:
+            messages.append({"role": "system", "content": system})
+        messages.append({"role": "user", "content": user_content})
+
+        options: dict = {"temperature": temperature}
+        # Düşünme tokenları da bütçeden harcanır. Sınır verilmezse model
+        # bitene kadar çalışır (doğru sonuç için önerilen). Sınır verilirse
+        # düşünme için ek pay bırakılır.
+        if max_tokens:
+            options["num_predict"] = max_tokens + 2048
+
+        payload: dict = {
+            "model": self.model,
+            "messages": messages,
+            "stream": False,
+            "options": options,
+        }
+        if self.think:
+            payload["think"] = True
+
+        with self._client_ctx() as client:
+            try:
+                response = client.post(f"{self.base_url}/api/chat", json=payload)
+            except httpx.HTTPError as exc:
+                raise ProviderUnavailable(f"Ollama'ya ulaşılamadı: {exc}") from exc
+
+        if response.status_code != 200:
+            raise ProviderUnavailable(
+                f"Ollama hata döndürdü (HTTP {response.status_code}): "
+                f"{response.text[:200]}"
+            )
+
+        data = response.json()
+        content = (data.get("message", {}).get("content") or "").strip()
+        if not content:
+            raise ProviderUnavailable(
+                "Ollama boş yanıt döndürdü (düşünme bütçesi yetersiz olabilir)."
+            )
+        return TextResult(text=content, model=self.model, raw=data)
+
+    def health(self) -> ProviderHealth:
+        configured = bool(self.model)
+        try:
+            with self._client_ctx() as client:
+                response = client.get(f"{self.base_url}/api/tags")
+        except Exception as exc:  # noqa: BLE001 - durum raporu
+            return ProviderHealth(self.name, configured, False, type(exc).__name__)
+
+        if response.status_code != 200:
+            return ProviderHealth(
+                self.name, configured, False, f"HTTP {response.status_code}"
+            )
+
+        models = [m.get("name") for m in response.json().get("models", [])]
+        detail = f"{len(models)} model yüklü"
+        if self.model and self.model not in models:
+            detail += f"; '{self.model}' yüklü değil"
+        return ProviderHealth(self.name, configured, True, detail)

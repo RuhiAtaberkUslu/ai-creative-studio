@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { HealthPanel } from "@/components/health-panel";
+import { ProviderStatusCard } from "@/components/provider-status";
 import { StudioSidebar } from "@/components/studio-sidebar";
 import { mediaContentUrl, serverGet } from "@/lib/api";
 
@@ -177,6 +178,10 @@ async function DashboardData() {
 
         <Suspense fallback={null}>
           <HealthPanel />
+        </Suspense>
+
+        <Suspense fallback={null}>
+          <ProviderStatusCard />
         </Suspense>
       </div>
     </div>

@@ -54,3 +54,10 @@ class ProviderNotConfigured(AppError):
 
     status_code = 409
     code = "provider_not_configured"
+
+
+class ProviderUnavailable(AppError):
+    """Sağlayıcı yapılandırılmış ama şu an erişilemiyor."""
+
+    status_code = 503
+    code = "provider_unavailable"

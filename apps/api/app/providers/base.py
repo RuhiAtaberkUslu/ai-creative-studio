@@ -1,0 +1,72 @@
+"""AI sağlayıcı arayüzleri.
+
+Sağlayıcıdan bağımsız sözleşmeler. Somut sağlayıcılar (Ollama, ComfyUI vb.)
+bu arayüzleri doldurur; çekirdek kod değişmeden yeni sağlayıcı eklenebilir.
+"""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+
+
+@dataclass
+class TextResult:
+    text: str
+    model: str
+    raw: dict = field(default_factory=dict)
+
+
+@dataclass
+class ImageResult:
+    images: list[bytes]
+    prompt: str
+    model: str = "comfyui"
+    raw: dict = field(default_factory=dict)
+
+
+@dataclass
+class ProviderHealth:
+    name: str
+    configured: bool
+    reachable: bool
+    detail: str = ""
+
+
+class TextProvider(ABC):
+    name: str
+
+    @abstractmethod
+    def generate(
+        self,
+        prompt: str,
+        *,
+        system: str | None = None,
+        temperature: float = 0.7,
+        max_tokens: int | None = None,
+    ) -> TextResult:
+        """Metin üretir. Yapılandırma yoksa ``ProviderNotConfigured`` fırlatır."""
+
+    @abstractmethod
+    def health(self) -> ProviderHealth:
+        """Sağlayıcının yapılandırma ve erişilebilirlik durumunu döndürür."""
+
+
+class ImageProvider(ABC):
+    name: str
+
+    @abstractmethod
+    def generate(
+        self,
+        prompt: str,
+        *,
+        width: int = 1024,
+        height: int = 1024,
+        seed: int | None = None,
+        negative_prompt: str | None = None,
+    ) -> ImageResult:
+        """Görsel üretir. Yapılandırma yoksa ``ProviderNotConfigured`` fırlatır."""
+
+    @abstractmethod
+    def health(self) -> ProviderHealth:
+        """Sağlayıcının yapılandırma ve erişilebilirlik durumunu döndürür."""

@@ -105,8 +105,27 @@ gösterir, tüm testler (38) geçer.
 
 ## PHASE 2 — AI DESIGN
 
-- **2.1 Provider sistemi:** `base.py` + `ProviderNotConfigured` + registry; metin
-  sağlayıcısı adapter'ı (Türkçe kalite testi).
+### Modül 2.1 — Provider Sistemi ✅ TAMAMLANDI
+- [x] `providers/base.py`: `TextProvider` / `ImageProvider` arayüzleri, `TextResult`,
+      `ImageResult`, `ProviderHealth`; `ProviderNotConfigured` + `ProviderUnavailable`
+- [x] `providers/__init__.py`: yapılandırmaya göre fabrika (lru_cache)
+- [x] **Ollama metin adapter'ı** (yerel, `qwen3:30b`): `/api/chat` + ` /no_think`
+      ile temiz Türkçe; `thinking` alanı ayrıştırılır
+- [x] **ComfyUI görsel adapter'ı**: workflow JSON yükleme, parametre enjeksiyonu
+      (pozitif/negatif prompt, seed, boyut), `/prompt` → `/history` → `/view`,
+      checkpoint farkındalıklı health
+- [x] Noop sağlayıcılar (yapılandırılmamışsa **sahte üretim yok**)
+- [x] API: `GET /providers/status`, `POST /providers/text/generate`
+- [x] Web: Dashboard'da "AI Sağlayıcıları" durum kartı
+- **Test (geçti):** 53 test — noop reddi, Ollama üretim/hata/health, `/no_think`
+  enjeksiyonu, boş yanıt reddi, ComfyUI graph enjeksiyonu, tam akış (mock),
+  checkpoint health. **Gerçek Ollama:** `qwen3:30b` ile Türkçe slogan üretildi.
+  ComfyUI erişilebilir ama **checkpoint yüklü değil** → dürüst rapor.
+- **Karar:** Ollama `think=false`/`enable_thinking` bu modelde çalışmadı; çalışan
+  yöntem `/api/chat` + ` /no_think` + sınırsız `num_predict` oldu.
+
+#### Kalan Phase 2 modülleri
+
 - **2.2 Brief oluşturucu:** tur verisinden brief; **tur gerçekleri değiştirilmez**.
 - **2.3 Görsel üretim:** ComfyUI adapter; workflow enjeksiyonu; `ai_jobs` + ilerleme.
 - **2.4 Tasarım şablonları:** Template Engine; logo/başlık/görsel/fiyat/tarih/CTA alanları.
