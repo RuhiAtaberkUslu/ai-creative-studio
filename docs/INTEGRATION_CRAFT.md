@@ -136,37 +136,47 @@ dist/craft-cli/<app>/      # üretilen CLI binary'leri (linux)
 
 ---
 
-## 5. UX / Bilgi Mimarisi (karar)
+## 5. UX / Bilgi Mimarisi — Editörler pipeline'a DOKUNMUŞ (ada değil)
 
-**Sidebar gruplu** olacak ve editörler birinci sınıf vatandaş olur:
+İlke: Crafting Apps **ayrı bir "Editörler" adası değil**, boru hattının bir yeteneğidir.
+Editör **her zaman bir varlık bağlamında** açılır ve çıktısı **aynı kütüphaneye yeni
+sürüm** olarak döner. Kullanıcı "modül değiştirdiğini" hissetmez; aynı akışın içinde
+düzenler.
 
+### 5.1 Navigasyon (domain odaklı, ada yok)
 ```
 Kontrol      Dashboard
 Marka        Brand Intelligence
-Üretim       Projeler & Turlar · Tasarım Stüdyosu · Tasarımlar · Catalog
-Editörler    Editör Hub'ı (/editors)
-Kitaplık     Medya
+Üretim       Projeler & Turlar · Tasarım Stüdyosu · Tasarımlar
+Kitaplık     Medya  (birleşik varlık merkezi)
 ```
+Ayrı bir "Editörler" bölümü **yoktur**. Editör, ihtiyaç anında çağrılır.
 
-### 5.1 Editör Hub'ı (`/editors`)
-- Her app için **kart**: ikon, ad, amaç, durum (hazır/derleniyor).
-- "Aç" → `/editors/<app>` (tam ekran gömme).
+### 5.2 Bağlamsal "burada düzenle" (her yerde)
+- **Medya** (görsel): "Studio Photo'da düzenle"
+- **Tasarım**: "Vektörde düzenle" (SVG export → Studio Vector) · "Görselde düzenle"
+- **Marka varlığı** (logo): "Vektörde düzenle"
+- **Proje**: "DesignCraft'ta katalog sayfası" (ileri aşama)
 
-### 5.2 CraftEditorFrame (paylaşılan bileşen)
-- Üstte **ince bar** (özel markamız): geri, app adı, "Nasıl kullanılır?" kısa ipucu,
-  **"İçe al"** (dışa aktardığın dosyayı kütüphaneye yükle) butonu.
-- Altta **iframe** (kalan alanı doldurur, tam ekran "focus" modu — sayfa padding'i yok).
+### 5.3 Çalışma alanı (workspace) — pipeline'a ait
+- Tam ekran **çalışma alanı**; üstte **ince, bağlamsal bar** (`CraftWorkspace`):
+  - nereden gelindiği ("← Tasarımlar / <ad>"),
+  - **1) Kaynağı indir** (varlığı hatırlar),
+  - **2) Bitirince "İçe al ve kaydet"** → `media_files`'a yeni **sürüm** + `versions` +
+    (opsiyonel) onay akışına düşer,
+  - "Kütüphaneye git".
+- Editör çıktısı **pipeline'ın parçası** olur: galerilerde, sürümlerde, onaylarda görünür.
+  Ayrı bir "export dosyası" değildir.
 
-### 5.3 Bağlamsal başlatma (en iyi UX)
-- **Görsel** (media) → "PhotoCraft'ta düzenle".
-- **Şablon/Tasarım** → "VectorCraft'ta düzenle".
-- **Proje** → "DesignCraft'ta katalog sayfası".
-- Her bağlamsal buton, ilgili dosyayı indirip editörü açar; "İçe al" ile geri döner.
+### 5.4 Tek varlık merkezi: Medya (`/media`)
+- Tüm görseller, AI çıktıları ve tasarımlar tek ızgarada; her kartta bağlamsal editör
+  eylemleri. Kütüphane **tek doğruluk kaynağıdır**.
 
-### 5.4 Sınır (dürüst not)
-- Web gömmede dosya enjeksiyonu tarayıcı sınırlarındadır (indir → dosya seçici ile aç).
-  Otomatik enjeksiyon gerekiyorsa **Katman B (CLI/MCP)** kullanılır; web gömme "elle
-  düzenleme" içindir.
+### 5.5 Sınır (dürüst not, çözümüyle)
+- Web gömmede tarayıcı, dosyayı editöre **otomatik enjekte** edemez (dosya seçici).
+  Bunu sorunsuz hissettirmek için: kaynak varlık indirilebilir + dönüş "İçe al" ile tek
+  akışa bağlanır. Enjeksiyonsuz tam otomasyon **Katman B (CLI/MCP)** ile olur ve arka
+  planda `ai_jobs` olarak yürür.
 
 ---
 

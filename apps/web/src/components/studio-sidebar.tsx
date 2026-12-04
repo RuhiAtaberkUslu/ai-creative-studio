@@ -1,23 +1,21 @@
 import Link from "next/link";
 
-type ModuleEntry = {
-  name: string;
-  href: string | null;
-};
+type Item = { name: string; href: string | null };
+type Group = { label: string; items: Item[] };
 
-const MODULES: ModuleEntry[] = [
-  { name: "Dashboard", href: "/" },
-  { name: "Brand Intelligence", href: "/brands" },
-  { name: "Projeler & Turlar", href: "/projects" },
-  { name: "Tasarım Stüdyosu", href: "/studio" },
-  { name: "Tasarımlar", href: "/designs" },
-  { name: "Campaign Creator", href: null },
-  { name: "AI Design Studio", href: null },
-  { name: "AI Motion Studio", href: null },
-  { name: "Video Editor", href: null },
-  { name: "Catalog Builder", href: null },
-  { name: "Template Engine", href: null },
-  { name: "Quality Control", href: null },
+const GROUPS: Group[] = [
+  { label: "Kontrol", items: [{ name: "Dashboard", href: "/" }] },
+  { label: "Marka", items: [{ name: "Brand Intelligence", href: "/brands" }] },
+  {
+    label: "Üretim",
+    items: [
+      { name: "Projeler & Turlar", href: "/projects" },
+      { name: "Tasarım Stüdyosu", href: "/studio" },
+      { name: "Tasarımlar", href: "/designs" },
+      { name: "Campaign Creator", href: null },
+    ],
+  },
+  { label: "Kitaplık", items: [{ name: "Medya", href: "/media" }] },
 ];
 
 export function StudioSidebar({ active }: { active: string }) {
@@ -29,36 +27,50 @@ export function StudioSidebar({ active }: { active: string }) {
           Private Tourism Creative Department
         </p>
       </div>
-      <nav className="flex-1 space-y-1 p-3">
-        {MODULES.map((module) => {
-          const isActive = module.href === active;
-          const base =
-            "flex items-center justify-between rounded-lg px-3 py-2 text-sm transition-colors";
-          if (!module.href) {
-            return (
-              <div key={module.name} className={`${base} text-muted/60 cursor-default`}>
-                <span>{module.name}</span>
-                <span className="text-[10px] uppercase tracking-wide">yakında</span>
-              </div>
-            );
-          }
-          return (
-            <Link
-              key={module.name}
-              href={module.href}
-              className={`${base} ${
-                isActive
-                  ? "bg-accent text-accent-fg"
-                  : "text-muted hover:bg-surface-2 hover:text-foreground"
-              }`}
-            >
-              <span>{module.name}</span>
-            </Link>
-          );
-        })}
+
+      <nav className="flex-1 space-y-4 overflow-y-auto p-3">
+        {GROUPS.map((group) => (
+          <div key={group.label}>
+            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-widest text-muted/70">
+              {group.label}
+            </p>
+            <div className="space-y-1">
+              {group.items.map((item) => {
+                const base =
+                  "flex items-center justify-between rounded-lg px-3 py-2 text-sm transition-colors";
+                if (!item.href) {
+                  return (
+                    <div
+                      key={item.name}
+                      className={`${base} cursor-default text-muted/50`}
+                    >
+                      <span>{item.name}</span>
+                      <span className="text-[10px] uppercase tracking-wide">yakında</span>
+                    </div>
+                  );
+                }
+                const isActive = item.href === active;
+                return (
+                  <Link
+                    key={item.name}
+                    href={item.href}
+                    className={`${base} ${
+                      isActive
+                        ? "bg-accent text-accent-fg"
+                        : "text-muted hover:bg-surface-2 hover:text-foreground"
+                    }`}
+                  >
+                    <span>{item.name}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
+
       <div className="border-t border-border px-5 py-3 text-xs text-muted">
-        PHASE 1 — Foundation
+        PHASE 2 — AI Design
       </div>
     </aside>
   );

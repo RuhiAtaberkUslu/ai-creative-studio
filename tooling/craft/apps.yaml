@@ -1,0 +1,23 @@
+# Crafting Apps entegrasyonu (bkz. docs/INTEGRATION_CRAFT.md)
+
+apps:
+  - id: vectorcraft
+    vendor: vectorcraft
+    web_dir: apps/vectorcraft-web
+    display: Studio Vector
+    purpose: Vektör illüstrasyon / poster düzenleme (SVG)
+    priority: P1
+
+  - id: photocraft
+    vendor: photocraft
+    web_dir: apps/photocraft-web
+    display: Studio Photo
+    purpose: Katmanlı görsel düzenleme (PSD)
+    priority: P1
+
+  # Sıradaki dalga (henüz aktif değil):
+  # - designcraft : sayfa düzeni / katalog
+  # - pdfcraft    : PDF
+  # - filmcraft   : video
+  # - effectcraft : motion
+  # - soundcraft  : ses

@@ -217,8 +217,10 @@ Kararlar: kaynaktan derle (debrand), tüm ekosistem, önce plan → sonra Kademe
 - **Kademe C — Dosya köprüsü:** tasarım → SVG/PSD/.vectorcraft; düzenlenen dosyayı geri içe alma
 - **Kademe D — Yol haritası:** Phase 5 video → FilmCraft; katalog/PDF → DesignCraft + PdfCraft
 
-**UX kararı:** sidebar gruplandırma (Kontrol/Marka/Üretim/Editörler/Kitaplık) + `/editors`
-hub'ı + tam ekran `CraftEditorFrame` (ince özel bar) + dosya/bağlamsal başlatma.
+**UX kararı:** Editörler **ayrı bir bölüm değil, pipeline'a dokunmuş** — domain gruplu
+sidebar (Editörler adası yok), bağlamsal "burada düzenle" (Medya/Tasarım/Marka varlığı),
+tam ekran `CraftWorkspace` (kaynak indir + "içe al" → kütüphaneye yeni sürüm), birleşik
+`Medya` merkezi.
 
 ---
 

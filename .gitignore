@@ -33,3 +33,7 @@ data/*
 # --- Docker / OS ---
 .DS_Store
 *.log
+
+# --- Crafting Apps entegrasyonu ---
+tooling/craft/vendor/
+dist/

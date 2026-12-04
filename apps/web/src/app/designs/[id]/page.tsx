@@ -99,6 +99,14 @@ async function DesignDetail({ id }: { id: string }) {
             Tam boyut aç ↗
           </a>
           <Link
+            href={`/workspace/vectorcraft?asset=${design.media_file_id}&name=${encodeURIComponent(
+              design.layers?.template ?? "tasarim",
+            )}&from=/designs/${design.id}&fromLabel=Tasarım`}
+            className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface-2"
+          >
+            Vektörde düzenle
+          </Link>
+          <Link
             href={`/projects/${design.project_id}`}
             className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface-2"
           >
