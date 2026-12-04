@@ -142,6 +142,8 @@ gösterir, tüm testler (38) geçer.
     görsel üretimi (2.3) için ortak iş altyapısı hazır.
 - **2.3 Görsel üretim:** ComfyUI adapter; workflow enjeksiyonu; `ai_jobs` + ilerleme.
 - **2.4 Tasarım şablonları:** Template Engine; logo/başlık/görsel/fiyat/tarih/CTA alanları.
+  Hedef stil: [`docs/DESIGN_LANGUAGE.md`](docs/DESIGN_LANGUAGE.md) (Erova Travel
+  Doğu Ekspresi örnek postu — poster bölgeleri + caption yapısı).
 - **2.5 Format uyarlama:** 1080×1080, 1080×1350, 1080×1920, 1920×1080 ve özel boyutlar.
 - **2.6 Quality Control:** logo, renk, font, Türkçe karakter, tarih/fiyat, ölçü, okunabilirlik.
 - **Metin katmanı:** AI görselindeki yazı kullanılmaz; metin ayrı katman olarak basılır.
