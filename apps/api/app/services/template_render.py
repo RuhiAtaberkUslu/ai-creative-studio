@@ -14,6 +14,7 @@ import base64
 import html
 import io
 import os
+import zipfile
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
 
@@ -119,13 +120,18 @@ def render_post(
     *,
     hero_bytes: bytes | None = None,
     logo_bytes: bytes | None = None,
+    elements: list | None = None,
+    transparent: bool = False,
 ) -> bytes:
     width = int(layout.get("width", 1080))
     height = int(layout.get("height", 1350))
     scale = width / 1080
     palette = layout.get("palette", {})
 
-    canvas = Image.new("RGB", (width, height), _hex(_resolve("@background", palette)))
+    if transparent:
+        canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    else:
+        canvas = Image.new("RGB", (width, height), _hex(_resolve("@background", palette)))
 
     hero_area = layout.get("hero_area", [0.0, 0.0, 1.0, 1.0])
     hero_rect = (
@@ -141,7 +147,7 @@ def render_post(
 
     draw = ImageDraw.Draw(canvas)
 
-    for element in layout.get("elements", []):
+    for element in elements if elements is not None else layout.get("elements", []):
         kind = element.get("type")
         size = int(element.get("size", 40) * scale)
         color = _hex(_resolve(element.get("color", "@text"), palette))
@@ -459,3 +465,111 @@ def render_layered_svg(
         f"{body}\n</svg>"
     )
     return svg.encode("utf-8")
+
+
+# --- Katmanlı raster (OpenRaster / ORA) — PhotoCraft'ta katmanlı düzenleme ---
+
+
+def _layer_name(element: dict, index: int, data: dict) -> str:
+    kind = element.get("type")
+    if kind == "block":
+        return "Blok (Renk)"
+    if kind == "text":
+        value = str(data.get(element.get("key"), "") or "")
+        return f"Metin: {value[:28]}" if value else f"Metin {index}"
+    if kind == "band":
+        value = str(data.get(element.get("key"), "") or "")
+        return f"Bant: {value[:28]}" if value else f"Bant {index}"
+    if kind == "chips":
+        return "Tarihler"
+    if kind == "price":
+        return "Fiyat"
+    if kind == "logo":
+        return "Logo"
+    if kind == "contact":
+        return "İletişim"
+    return f"Katman {index}"
+
+
+def render_layers(
+    layout: dict,
+    data: dict,
+    *,
+    hero_bytes: bytes | None = None,
+    logo_bytes: bytes | None = None,
+) -> tuple[list[tuple[str, Image.Image]], int, int]:
+    """Tasarımı ayrı katman görüntülerine böler (zemin + her element)."""
+
+    width = int(layout.get("width", 1080))
+    height = int(layout.get("height", 1350))
+
+    base = Image.open(
+        io.BytesIO(
+            render_post(
+                layout, data, hero_bytes=hero_bytes, logo_bytes=logo_bytes, elements=[]
+            )
+        )
+    ).convert("RGBA")
+    layers: list[tuple[str, Image.Image]] = [("Zemin (Arka Plan)", base)]
+
+    for index, element in enumerate(layout.get("elements", [])):
+        rendered = Image.open(
+            io.BytesIO(
+                render_post(
+                    layout,
+                    data,
+                    hero_bytes=None,
+                    logo_bytes=logo_bytes,
+                    elements=[element],
+                    transparent=True,
+                )
+            )
+        ).convert("RGBA")
+        if rendered.getbbox() is None:
+            continue
+        layers.append((_layer_name(element, index, data), rendered))
+
+    return layers, width, height
+
+
+def build_ora(layers: list[tuple[str, Image.Image]], width: int, height: int) -> bytes:
+    """Katmanları OpenRaster (.ora) ZIP'ine yazar (PhotoCraft katmanlı okur)."""
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr(
+            zipfile.ZipInfo("mimetype"), "image/openraster", compress_type=zipfile.ZIP_STORED
+        )
+
+        entries: list[str] = []
+        for index, (name, image) in enumerate(layers):
+            filename = f"data/layer_{index:03d}.png"
+            png = io.BytesIO()
+            image.save(png, format="PNG")
+            archive.writestr(filename, png.getvalue(), compress_type=zipfile.ZIP_DEFLATED)
+            entries.append(
+                f'<layer name="{_esc(name)}" src="{filename}" x="0" y="0" '
+                f'opacity="1" visibility="visible"/>'
+            )
+
+        stack = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            f'<image version="0.0.3" w="{width}" h="{height}" xres="72" yres="72">\n'
+            '<stack name="root">\n' + "\n".join(entries) + "\n</stack>\n</image>"
+        )
+        archive.writestr("stack.xml", stack, compress_type=zipfile.ZIP_DEFLATED)
+
+        merged = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        for _, image in layers:
+            merged = Image.alpha_composite(merged, image)
+        thumbnail = merged.convert("RGB")
+        thumbnail.thumbnail((256, 256))
+        thumb_bytes = io.BytesIO()
+        thumbnail.save(thumb_bytes, format="PNG")
+        archive.writestr(
+            "Thumbnails/thumbnail.png",
+            thumb_bytes.getvalue(),
+            compress_type=zipfile.ZIP_DEFLATED,
+        )
+
+    return buffer.getvalue()

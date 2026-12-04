@@ -21,7 +21,9 @@ from app.models.project import Project, Tour
 from app.models.template import Template
 from app.services.media import save_upload
 from app.services.template_render import (
+    build_ora,
     placeholder_hero,
+    render_layers,
     render_layered_svg,
     render_post,
 )
@@ -112,6 +114,10 @@ def render_design(
 
     png = render_post(layout, data, hero_bytes=hero, logo_bytes=logo_bytes)
     svg = render_layered_svg(layout, data, hero_bytes=hero, logo_bytes=logo_bytes)
+    layer_images, layer_w, layer_h = render_layers(
+        layout, data, hero_bytes=hero, logo_bytes=logo_bytes
+    )
+    ora = build_ora(layer_images, layer_w, layer_h)
 
     media, _ = save_upload(
         db,
@@ -133,6 +139,16 @@ def render_design(
         project_id=project.id,
         source_provider="template",
     )
+    ora_media, _ = save_upload(
+        db,
+        storage,
+        data=ora,
+        filename=f"design_{template.name}.ora",
+        content_type="image/openraster",
+        origin="composed",
+        project_id=project.id,
+        source_provider="template",
+    )
 
     design = Design(
         project_id=project.id,
@@ -146,6 +162,8 @@ def render_design(
             "template": template.name,
             "png_media_id": str(media.id),
             "svg_media_id": str(svg_media.id),
+            "ora_media_id": str(ora_media.id),
+            "layer_names": [name for name, _ in layer_images],
         },
         status="draft",
     )

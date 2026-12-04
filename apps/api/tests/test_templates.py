@@ -10,7 +10,9 @@ from app.services import design as design_service
 from app.services import project as project_service
 from app.services import templates as template_service
 from app.services.template_render import (
+    build_ora,
     placeholder_hero,
+    render_layers,
     render_layered_svg,
     render_post,
 )
@@ -37,6 +39,30 @@ def test_render_post_produces_png() -> None:
         layout, template_service.sample_data(), hero_bytes=placeholder_hero(1080, 1350)
     )
     assert png[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_render_layers_and_ora() -> None:
+    import io
+    import zipfile
+
+    layout = template_service.build_layout(
+        template_service.DEFAULT_THEMES[0]["palette"]
+    )
+    layers, width, height = render_layers(
+        layout, template_service.sample_data(), hero_bytes=placeholder_hero(1080, 1350)
+    )
+    names = [name for name, _ in layers]
+    assert names[0].startswith("Zemin")
+    assert any("Metin" in name for name in names)
+    assert any("Tarih" in name for name in names)
+
+    ora = build_ora(layers, width, height)
+    archive = zipfile.ZipFile(io.BytesIO(ora))
+    assert archive.namelist()[0] == "mimetype"
+    assert archive.read("mimetype").decode() == "image/openraster"
+    assert "stack.xml" in archive.namelist()
+    assert "Thumbnails/thumbnail.png" in archive.namelist()
+    assert "layer" in archive.read("stack.xml").decode("utf-8")
 
 
 def test_render_layered_svg_has_named_layers() -> None:
@@ -91,6 +117,8 @@ def test_render_design_creates_composed_media(session: Session, tmp_path) -> Non
     assert design.format == {"width": 1080, "height": 1350}
     # Katmanlı SVG de üretilmeli (editörlerde düzenlenebilir belge).
     assert design.layers["svg_media_id"]
+    # Katmanlı raster (ORA) da üretilmeli (PhotoCraft'ta katmanlı düzenleme).
+    assert design.layers["ora_media_id"]
 
 
 # --- API ---

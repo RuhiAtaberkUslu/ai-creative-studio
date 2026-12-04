@@ -13,7 +13,12 @@ type Design = {
   media_file_id: string;
   kind: string;
   format: { width?: number; height?: number };
-  layers: { data?: Record<string, unknown>; template?: string; svg_media_id?: string };
+  layers: {
+    data?: Record<string, unknown>;
+    template?: string;
+    svg_media_id?: string;
+    ora_media_id?: string;
+  };
   status: string;
   created_at: string;
 };
@@ -44,6 +49,7 @@ async function DesignDetail({ id }: { id: string }) {
 
   const data = (design.layers?.data ?? {}) as Record<string, unknown>;
   const svgId = design.layers?.svg_media_id;
+  const oraId = design.layers?.ora_media_id;
   const size = design.format?.width
     ? `${design.format.width}×${design.format.height}`
     : "—";
@@ -114,6 +120,15 @@ async function DesignDetail({ id }: { id: string }) {
               className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface-2"
             >
               Katmanlı SVG indir
+            </a>
+          ) : null}
+          {oraId ? (
+            <a
+              href={mediaContentUrl(oraId)}
+              download
+              className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface-2"
+            >
+              Katmanlı ORA indir (PhotoCraft)
             </a>
           ) : null}
           <Link
