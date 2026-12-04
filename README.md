@@ -120,6 +120,18 @@ docker compose exec api alembic upgrade head
 Yerel ComfyUI kullanılıyorsa Docker'dan `host.docker.internal:8188` üzerinden
 erişilir (`.env` içinde `COMFYUI_BASE_URL`).
 
+### Demo verisi (geliştirme)
+
+Arayüzü dolu görmek için gerçek (temizlenebilir) demo kayıtları oluşturabilirsin:
+
+```bash
+docker compose exec api python -m scripts.seed_demo          # oluştur
+docker compose exec api python -m scripts.seed_demo --reset  # temizle
+```
+
+Bu bir sahte dashboard değildir; veritabanına gerçek marka/proje/tur/kampanya/medya
+kayıtları ekler ve `--reset` ile tamamen silinebilir.
+
 ---
 
 ## 6. Geliştirme Aşamaları (özet)
