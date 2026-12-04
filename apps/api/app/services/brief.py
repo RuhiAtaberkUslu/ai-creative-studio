@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import re
 import uuid
-from datetime import datetime, timezone
 from typing import Any
 
 from pydantic import ValidationError as PydanticValidationError
@@ -23,11 +22,8 @@ from app.models.project import Campaign, Tour
 from app.providers import TextProvider, get_text_provider
 from app.schemas.brief import CampaignBrief
 from app.services.audit import record_audit
+from app.services.jobs import mark_failed, mark_running, mark_succeeded
 from app.services.version import record_version
-
-
-def _utcnow() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def _facts_block(tour: Tour | None, campaign: Campaign) -> str:
@@ -157,24 +153,7 @@ def create_brief_job(db: Session, campaign: Campaign) -> AIJob:
 
 
 def _mark_running(db: Session, job: AIJob, stage: str, progress: int) -> None:
-    job.status = "running"
-    job.stage = stage
-    job.progress = progress
-    job.started_at = _utcnow()
-    db.flush()
-
-
-def _mark_succeeded(job: AIJob) -> None:
-    job.status = "succeeded"
-    job.progress = 100
-    job.stage = "Tamamlandı"
-    job.finished_at = _utcnow()
-
-
-def _mark_failed(job: AIJob, message: str) -> None:
-    job.status = "failed"
-    job.error = message
-    job.finished_at = _utcnow()
+    mark_running(db, job, stage, progress)
 
 
 def run_brief_job(
@@ -189,7 +168,7 @@ def run_brief_job(
     campaign_id = job.params.get("campaign_id")
     campaign = db.get(Campaign, uuid.UUID(campaign_id)) if campaign_id else None
     if campaign is None:
-        _mark_failed(job, "Kampanya bulunamadı.")
+        mark_failed(job, "Kampanya bulunamadı.")
         db.commit()
         return job
 
@@ -205,7 +184,7 @@ def run_brief_job(
         campaign.brief = brief.model_dump(mode="json")
         campaign.status = "review"
         job.result = {"brief": campaign.brief}
-        _mark_succeeded(job)
+        mark_succeeded(job)
         record_audit(
             db,
             action="campaign.brief.generate",
@@ -221,9 +200,9 @@ def run_brief_job(
             change_note="Brief üretildi",
         )
     except AppError as exc:
-        _mark_failed(job, exc.message)
+        mark_failed(job, exc.message)
     except Exception as exc:  # noqa: BLE001 - iş durumuna yaz
-        _mark_failed(job, str(exc)[:500])
+        mark_failed(job, str(exc)[:500])
 
     db.commit()
     db.refresh(job)

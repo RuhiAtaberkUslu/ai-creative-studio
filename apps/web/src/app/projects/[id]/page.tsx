@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { CampaignManager, type Campaign } from "@/components/campaign-manager";
+import { ImageGenerator } from "@/components/image-generator";
 import { StudioSidebar } from "@/components/studio-sidebar";
 import { TourManager, type Tour } from "@/components/tour-manager";
 import { ApiError, serverGet } from "@/lib/api";
@@ -19,6 +20,13 @@ type Version = {
   version_no: number;
   change_note: string | null;
   created_at: string;
+};
+
+type MediaItem = {
+  id: string;
+  category: string;
+  origin: string;
+  mime_type: string | null;
 };
 
 function VersionHistory({ versions }: { versions: Version[] }) {
@@ -47,13 +55,17 @@ async function ProjectDetail({ id }: { id: string }) {
   let tours: Tour[];
   let campaigns: Campaign[];
   let versions: Version[];
+  let media: { items: MediaItem[] };
 
   try {
-    [project, tours, campaigns, versions] = await Promise.all([
+    [project, tours, campaigns, versions, media] = await Promise.all([
       serverGet<Project>(`/api/v1/projects/${id}`),
       serverGet<Tour[]>(`/api/v1/projects/${id}/tours`),
       serverGet<Campaign[]>(`/api/v1/projects/${id}/campaigns`),
       serverGet<Version[]>(`/api/v1/projects/${id}/versions`),
+      serverGet<{ items: MediaItem[] }>(
+        `/api/v1/media?project_id=${id}&origin=ai_generated&limit=24`,
+      ),
     ]);
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) notFound();
@@ -82,6 +94,8 @@ async function ProjectDetail({ id }: { id: string }) {
         campaigns={campaigns}
         tours={tours.map((t) => ({ id: t.id, name: t.name }))}
       />
+
+      <ImageGenerator projectId={project.id} initialMedia={media.items} />
 
       <section className="rounded-xl border border-border bg-surface p-5">
         <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted">

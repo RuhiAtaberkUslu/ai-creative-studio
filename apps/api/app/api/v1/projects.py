@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.schemas.image import ImageGenerateRequest
 from app.schemas.job import JobCreated
 from app.schemas.project import (
     CampaignCreate,
@@ -22,9 +23,11 @@ from app.schemas.project import (
     VersionRead,
 )
 from app.services import brief as brief_service
+from app.services import imagegen as imagegen_service
 from app.services import project as project_service
 from app.services import version as version_service
 from app.tasks.brief import generate_brief_task
+from app.tasks.imagegen import generate_image_task
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -218,3 +221,27 @@ def get_campaign_brief(
     project = project_service.get_project_or_404(db, project_id)
     campaign = project_service.get_campaign_or_404(db, project, campaign_id)
     return campaign.brief or {}
+
+
+# --- Görsel üretimi ---
+
+
+@router.post("/{project_id}/images/generate", response_model=JobCreated, status_code=202)
+def generate_images(
+    project_id: uuid.UUID,
+    data: ImageGenerateRequest,
+    db: Session = Depends(get_db),
+) -> JobCreated:
+    project = project_service.get_project_or_404(db, project_id)
+    job = imagegen_service.create_image_job(
+        db,
+        project_id=project.id,
+        prompt=data.prompt,
+        negative_prompt=data.negative_prompt,
+        width=data.width,
+        height=data.height,
+        seed=data.seed,
+        count=data.count,
+    )
+    generate_image_task.delay(str(job.id))
+    return JobCreated(job_id=job.id, status=job.status)

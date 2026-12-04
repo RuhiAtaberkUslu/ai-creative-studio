@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/client-api";
+import { waitForJob } from "@/lib/jobs";
 
 export type Campaign = {
   id: string;
@@ -33,19 +34,6 @@ const STATUS_LABEL: Record<string, string> = {
   ready: "Hazır",
   approved: "Onaylı",
 };
-
-type Job = { status: string; progress: number; stage: string | null; error: string | null };
-
-async function waitForJob(jobId: string, onProgress: (job: Job) => void): Promise<void> {
-  for (let i = 0; i < 150; i += 1) {
-    const job = await api.get<Job>(`/api/v1/jobs/${jobId}`);
-    onProgress(job);
-    if (job.status === "succeeded") return;
-    if (job.status === "failed") throw new Error(job.error || "İş başarısız oldu.");
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-  }
-  throw new Error("İş zaman aşımına uğradı.");
-}
 
 function BriefView({ brief }: { brief: Brief }) {
   return (
