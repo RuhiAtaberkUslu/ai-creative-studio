@@ -38,6 +38,7 @@ for app in "${APPS[@]}"; do
     --target export \
     --output "type=local,dest=$out" \
     --build-arg "APP_WEB_DIR=apps/${app}-web" \
+    --build-arg "CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-2}" \
     "$src"
 
   if [ -f "$out/index.html" ]; then
