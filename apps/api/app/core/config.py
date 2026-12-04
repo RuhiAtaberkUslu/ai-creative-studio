@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     storage_backend: str = "local"
     storage_root: str = "/app/data"
 
+    # --- Yükleme limitleri ---
+    max_upload_mb: int = 50
+
     # --- AI sağlayıcıları ---
     # Metin sağlayıcısı varsayılan olarak DEVRE DIŞI. Anahtar girilene kadar
     # brief üretimi çalışmaz; sistem sahte çıktı üretmez.

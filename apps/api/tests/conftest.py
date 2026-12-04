@@ -58,6 +58,12 @@ def session(engine: Engine) -> Generator[Session, None, None]:
     finally:
         db.rollback()
         db.close()
+        # Her testten sonra tabloları temizle (test izolasyonu).
+        with engine.begin() as conn:
+            table_names = ", ".join(
+                f'"{name}"' for name in Base.metadata.tables
+            )
+            conn.execute(text(f"TRUNCATE {table_names} RESTART IDENTITY CASCADE"))
 
 
 # --- Yardımcı fabrikalar ---

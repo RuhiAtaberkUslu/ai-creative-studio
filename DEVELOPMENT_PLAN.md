@@ -39,16 +39,22 @@ Durum etiketleri: `[ ]` bekliyor · `[~]` devam ediyor · `[x]` tamam.
   gerektirmez). Test istemcisi `httpx` için Starlette deprecation uyarısı var
   (ileride `httpx2`'ye geçilecek).
 
-### Modül 1.3 — Storage ve Medya Kaydı
-- [ ] `StorageBackend` arayüzü + `LocalStorage`
-- [ ] `media_files` servisi (kaydet, oku, sil, checksum)
-- [ ] Yükleme doğrulaması (MIME, boyut, uzantı)
-- [ ] Pillow ile thumbnail üretimi
-- [ ] `origin` ayrımı ve orijinal koruma kuralı
-- **Test:** Dosya yükleme endpoint'i; aynı dosyanın iki kez yüklenmesi
-  checksum ile yakalanır; orijinal üzerine yazma engellenir.
-- **Kabul:** Yüklenen görsel `data/originals/`, thumbnail `data/thumbs/`
-  altında; DB kaydı doğru `origin` ile.
+### Modül 1.3 — Storage ve Medya Kaydı ✅ TAMAMLANDI
+- [x] `StorageBackend` arayüzü + `LocalStorage` (+ `get_storage` fabrikası)
+- [x] `media_files` servisi (`save_upload`: doğrula, checksum, kaydet, thumbnail)
+- [x] Yükleme doğrulaması (MIME/uzantı/boyut + Pillow bütünlük kontrolü)
+- [x] Pillow ile thumbnail üretimi (`thumbs/`)
+- [x] `origin` ayrımı ve orijinal koruma kuralı (üzerine yazma reddi, ayrı klasör)
+- [x] Mükerrer içerik (checksum) tekilleştirme
+- [x] API: upload / list / get / content / thumbnail / delete
+- **Test (geçti):** 21 test — depolama (save/read/delete, overwrite reddi, path
+  traversal), servis (thumbnail, dedupe, origin klasörleri, tür/boyut/bozuk görsel
+  reddi), API uçtan uca. Gerçek `curl` ile upload/İçerik/thumbnail/delete de
+  doğrulandı.
+- **Kabul:** Yüklenen görsel `data/originals/`, thumbnail `data/thumbs/`; DB
+  kaydı doğru `origin` ile; orijinal üzerine yazılamaz.
+- **Düzeltilen bug:** Bozuk görselde Pillow `SyntaxError` fırlatıyordu → 500;
+  artık servis bunu yakalayıp temiz 422 döndürüyor (regresyon testi eklendi).
 
 ### Modül 1.4 — Brand Intelligence
 - [ ] Marka CRUD API + UI
