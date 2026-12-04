@@ -12,6 +12,7 @@ Sahne tipleri:
 from __future__ import annotations
 
 import io
+import re
 import subprocess
 import tempfile
 import uuid
@@ -140,6 +141,63 @@ def _text_filter(words: list[str], width: int, height: int, accent: tuple[int, i
 _FONT_DISPLAY = str((Path(__file__).resolve().parent.parent / "assets" / "fonts" / "Oswald.ttf"))
 
 
+def _map_image(
+    from_label: str, to_label: str, width: int, height: int, accent: tuple[int, int, int]
+) -> tuple[bytes, tuple[int, int], tuple[int, int]]:
+    image = Image.new("RGB", (width, height), (14, 23, 38))
+    draw = ImageDraw.Draw(image)
+    for gx in range(0, width, max(1, int(width * 0.1))):
+        draw.line([(gx, 0), (gx, height)], fill=(22, 34, 54))
+    for gy in range(0, height, max(1, int(height * 0.08))):
+        draw.line([(0, gy), (width, gy)], fill=(22, 34, 54))
+    p0 = (int(width * 0.22), int(height * 0.66))
+    p1 = (int(width * 0.78), int(height * 0.34))
+    mid = (int(width * 0.5), int(height * 0.42))
+    points = [
+        (
+            (1 - i / 60) ** 2 * p0[0] + 2 * (1 - i / 60) * (i / 60) * mid[0] + (i / 60) ** 2 * p1[0],
+            (1 - i / 60) ** 2 * p0[1] + 2 * (1 - i / 60) * (i / 60) * mid[1] + (i / 60) ** 2 * p1[1],
+        )
+        for i in range(61)
+    ]
+    for i in range(0, len(points) - 1, 2):
+        draw.line([points[i], points[i + 1]], fill=accent, width=max(4, int(width * 0.006)))
+    radius = max(8, int(width * 0.014))
+    for point in (p0, p1):
+        draw.ellipse(
+            [point[0] - radius, point[1] - radius, point[0] + radius, point[1] + radius],
+            fill=(255, 255, 255),
+        )
+    font = _font(int(width * 0.045), True, "display")
+    for point, label in ((p0, from_label), (p1, to_label)):
+        box = draw.textbbox((0, 0), label, font=font)
+        draw.text(
+            (point[0] - (box[2] - box[0]) // 2, point[1] + radius + int(height * 0.012)),
+            label, font=font, fill=(230, 235, 245),
+        )
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue(), p0, p1
+
+
+def _map_marker_filter(scene: dict) -> str:
+    p0 = scene["map"]["p0"]
+    p1 = scene["map"]["p1"]
+    duration = float(scene["duration"])
+    progress = f"min(1,max(0,t/{duration}))"
+    x = f"{p0[0]}+({p1[0]}-{p0[0]})*{progress}"
+    y = f"{p0[1]}+({p1[1]}-{p0[1]})*{progress}"
+    glow = (
+        f"drawbox=x='{x}-22':y='{y}-22':w=44:h=44:color=0xFFFFFF@0.28:t=fill:"
+        f"enable='lte(t,{duration})'"
+    )
+    dot = (
+        f"drawbox=x='{x}-9':y='{y}-9':w=18:h=18:color=0xFFFFFF@1:t=fill:"
+        f"enable='lte(t,{duration})'"
+    )
+    return ",".join([glow, dot])
+
+
 def _outro_image(logo_bytes: bytes | None, contact: str, width: int, height: int, accent: tuple[int, int, int]) -> bytes:
     base = Image.new("RGB", (width, height), (12, 15, 22))
     draw = ImageDraw.Draw(base)
@@ -226,7 +284,13 @@ def render_motion(
             image_path = work / f"img_{index}.png"
             image_path.write_bytes(scene["image"])
             duration = float(scene["duration"])
-            extra = _text_filter(scene.get("words", []), width, height, scene["accent"], work, index)
+            extras: list[str] = []
+            if scene.get("map"):
+                extras.append(_map_marker_filter(scene))
+            text_filter = _text_filter(scene.get("words", []), width, height, scene["accent"], work, index)
+            if text_filter:
+                extras.append(text_filter)
+            extra = ",".join(extras)
             segment = work / f"seg_{index}.mp4"
             _segment(image_path, extra, duration, width, height, scene["zoom_in"], segment)
             segments.append(segment)
@@ -323,9 +387,28 @@ def run_motion_job(
 
         scenes: list[dict] = []
         total = len(scene_specs)
+        tour = None
+        if video.project_id:
+            tour = db.execute(
+                select(Tour).where(Tour.project_id == video.project_id)
+                .order_by(Tour.created_at.desc()).limit(1)
+            ).scalars().first()
         for index, scene in enumerate(scene_specs):
             mark_running(db, job, f"Sahne {index + 1}/{total} üretiliyor", 10 + int(70 * index / total))
             db.commit()
+            scene_type = scene.get("type", "info")
+            if scene_type == "map":
+                dest = (tour.destination if tour else "") or ""
+                parts = [p.strip() for p in re.split(r"[/·]", dest) if p.strip()]
+                from_label = parts[0] if parts else "Başlangıç"
+                to_label = parts[-1] if len(parts) > 1 else (parts[0] if parts else "Destinasyon")
+                map_png, p0, p1 = _map_image(from_label, to_label, width, height, accent)
+                scenes.append({
+                    "image": map_png, "words": _words_for(scene.get("on_screen_text", "")),
+                    "accent": accent, "duration": float(scene.get("duration_seconds", 4)),
+                    "zoom_in": True, "map": {"p0": p0, "p1": p1},
+                })
+                continue
             image_bytes = None
             if generate_scenes:
                 try:
@@ -348,14 +431,9 @@ def run_motion_job(
 
         # Kapanış kartı
         contact = ""
-        if video.project_id:
-            tour = db.execute(
-                select(Tour).where(Tour.project_id == video.project_id)
-                .order_by(Tour.created_at.desc()).limit(1)
-            ).scalars().first()
-            phone = ((tour.booking_info or {}) if tour else {}).get("phone")
-            if phone:
-                contact = f"Rezervasyon: {phone}"
+        phone = ((tour.booking_info or {}) if tour else {}).get("phone")
+        if phone:
+            contact = f"Rezervasyon: {phone}"
         logo_bytes = None
         if project and project.brand_id:
             logo_id = brand_service.primary_logo_media_id(db, project.brand_id)

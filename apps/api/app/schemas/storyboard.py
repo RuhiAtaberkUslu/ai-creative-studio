@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 class StoryboardScene(BaseModel):
     index: int
+    type: str = "info"  # hook | info | map | cta
     title: str
     description: str
     camera_movement: str

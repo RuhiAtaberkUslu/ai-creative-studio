@@ -57,6 +57,7 @@ def build_prompt(
             "scenes": [
                 {
                     "index": 1,
+                    "type": "hook",
                     "title": "Sahne adı",
                     "description": "Sahnede ne görünüyor",
                     "camera_movement": "push-in",
@@ -81,6 +82,9 @@ def build_prompt(
         f"{example}\n\n"
         "Kurallar:\n"
         "- scenes: 5-8 sahne; index 1..N artan.\n"
+        "- type: hook (ilk sahne), info, map (rota/harita sahnesi), cta (kapanış).\n"
+        "- En az bir sahnenin type'ı \"map\" olsun (destinasyon rotası); bu sahnede "
+        "on_screen_text kısa rota metni olsun.\n"
         "- camera_movement: push-in, pan-left, drone-orbit, dolly, tilt gibi.\n"
         "- duration_seconds: 3-6 (tamsayı).\n"
         "- on_screen_text: kısa, Türkçe (en fazla ~6 kelime).\n"
