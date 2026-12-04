@@ -14,12 +14,172 @@ export type Campaign = {
 
 export type TourOption = { id: string; name: string };
 
+type Brief = {
+  campaign_summary: string;
+  key_message: string;
+  target_audience: { segments: string[]; insights: string[] };
+  concepts: { title: string; description: string; visual_direction: string }[];
+  slogans: string[];
+  ad_copy: { short: string; medium: string; long: string };
+  hashtags: string[];
+  visual_ideas: string[];
+  cta: string;
+};
+
 const STATUS_LABEL: Record<string, string> = {
   draft: "Taslak",
   generating: "Üretiliyor",
   review: "İnceleme",
+  ready: "Hazır",
   approved: "Onaylı",
 };
+
+type Job = { status: string; progress: number; stage: string | null; error: string | null };
+
+async function waitForJob(jobId: string, onProgress: (job: Job) => void): Promise<void> {
+  for (let i = 0; i < 150; i += 1) {
+    const job = await api.get<Job>(`/api/v1/jobs/${jobId}`);
+    onProgress(job);
+    if (job.status === "succeeded") return;
+    if (job.status === "failed") throw new Error(job.error || "İş başarısız oldu.");
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+  throw new Error("İş zaman aşımına uğradı.");
+}
+
+function BriefView({ brief }: { brief: Brief }) {
+  return (
+    <div className="mt-3 space-y-3 rounded-lg border border-border bg-background p-3 text-sm">
+      <div>
+        <p className="text-xs uppercase tracking-wide text-muted">Ana mesaj</p>
+        <p>{brief.key_message}</p>
+      </div>
+      <div>
+        <p className="text-xs uppercase tracking-wide text-muted">Sloganlar</p>
+        <ul className="list-inside list-disc">
+          {brief.slogans.map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <p className="text-xs uppercase tracking-wide text-muted">Konseptler</p>
+        <ul className="space-y-1">
+          {brief.concepts.map((c) => (
+            <li key={c.title}>
+              <span className="font-medium">{c.title}</span> — {c.description}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <p className="text-xs uppercase tracking-wide text-muted">Kısa reklam metni</p>
+        <p>{brief.ad_copy.short}</p>
+      </div>
+      <div className="flex flex-wrap gap-1">
+        {brief.hashtags.map((h) => (
+          <span key={h} className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted">
+            {h}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CampaignRow({
+  projectId,
+  campaign,
+}: {
+  projectId: string;
+  campaign: Campaign;
+}) {
+  const [brief, setBrief] = useState<Brief | null>(null);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const base = `/api/v1/projects/${projectId}/campaigns/${campaign.id}/brief`;
+
+  async function generate() {
+    setBusy(true);
+    setError(null);
+    setProgress("Kuyruğa alındı");
+    try {
+      const { job_id } = await api.post<{ job_id: string }>(base);
+      await waitForJob(job_id, (job) =>
+        setProgress(`${job.stage ?? job.status} · ${job.progress}%`),
+      );
+      const data = await api.get<Brief>(base);
+      setBrief(data);
+      setOpen(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Brief üretilemedi");
+    } finally {
+      setBusy(false);
+      setProgress(null);
+    }
+  }
+
+  async function toggle() {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const data = await api.get<Brief>(base);
+      if (Object.keys(data).length === 0) {
+        setError("Bu kampanya için henüz brief üretilmemiş.");
+        setOpen(false);
+      } else {
+        setBrief(data);
+        setOpen(true);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Brief yüklenemedi");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li className="rounded-lg border border-border bg-surface-2 p-3">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="font-medium">{campaign.name}</p>
+          <p className="text-xs text-muted">
+            {STATUS_LABEL[campaign.status] ?? campaign.status}
+            {campaign.objective ? ` · ${campaign.objective}` : ""}
+          </p>
+        </div>
+        <div className="flex shrink-0 gap-2 text-xs">
+          <button
+            type="button"
+            onClick={generate}
+            disabled={busy}
+            className="rounded-md bg-accent px-3 py-1.5 font-medium text-accent-fg disabled:opacity-50"
+          >
+            {busy ? "…" : brief ? "Yeniden Üret" : "Brief Üret"}
+          </button>
+          <button
+            type="button"
+            onClick={toggle}
+            disabled={busy}
+            className="rounded-md border border-border px-3 py-1.5 hover:bg-surface disabled:opacity-50"
+          >
+            {open ? "Gizle" : "Göster"}
+          </button>
+        </div>
+      </div>
+      {progress ? <p className="mt-2 text-xs text-accent">{progress}</p> : null}
+      {error ? <p className="mt-2 text-xs text-danger">{error}</p> : null}
+      {open && brief ? <BriefView brief={brief} /> : null}
+    </li>
+  );
+}
 
 export function CampaignManager({
   projectId,
@@ -104,18 +264,7 @@ export function CampaignManager({
       ) : (
         <ul className="space-y-2">
           {campaigns.map((campaign) => (
-            <li
-              key={campaign.id}
-              className="flex items-center justify-between rounded-lg border border-border bg-surface-2 p-3"
-            >
-              <div>
-                <p className="font-medium">{campaign.name}</p>
-                <p className="text-xs text-muted">
-                  {STATUS_LABEL[campaign.status] ?? campaign.status}
-                  {campaign.objective ? ` · ${campaign.objective}` : ""}
-                </p>
-              </div>
-            </li>
+            <CampaignRow key={campaign.id} projectId={projectId} campaign={campaign} />
           ))}
         </ul>
       )}

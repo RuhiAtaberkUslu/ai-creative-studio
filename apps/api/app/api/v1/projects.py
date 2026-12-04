@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.schemas.job import JobCreated
 from app.schemas.project import (
     CampaignCreate,
     CampaignRead,
@@ -20,8 +21,10 @@ from app.schemas.project import (
     TourUpdate,
     VersionRead,
 )
+from app.services import brief as brief_service
 from app.services import project as project_service
 from app.services import version as version_service
+from app.tasks.brief import generate_brief_task
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -188,3 +191,30 @@ def delete_campaign(
     campaign = project_service.get_campaign_or_404(db, project, campaign_id)
     project_service.delete_campaign(db, campaign)
     return Response(status_code=204)
+
+
+# --- Kampanya brief'i ---
+
+
+@router.post(
+    "/{project_id}/campaigns/{campaign_id}/brief",
+    response_model=JobCreated,
+    status_code=202,
+)
+def generate_campaign_brief(
+    project_id: uuid.UUID, campaign_id: uuid.UUID, db: Session = Depends(get_db)
+) -> JobCreated:
+    project = project_service.get_project_or_404(db, project_id)
+    campaign = project_service.get_campaign_or_404(db, project, campaign_id)
+    job = brief_service.create_brief_job(db, campaign)
+    generate_brief_task.delay(str(job.id))
+    return JobCreated(job_id=job.id, status=job.status)
+
+
+@router.get("/{project_id}/campaigns/{campaign_id}/brief", response_model=dict)
+def get_campaign_brief(
+    project_id: uuid.UUID, campaign_id: uuid.UUID, db: Session = Depends(get_db)
+) -> dict:
+    project = project_service.get_project_or_404(db, project_id)
+    campaign = project_service.get_campaign_or_404(db, project, campaign_id)
+    return campaign.brief or {}

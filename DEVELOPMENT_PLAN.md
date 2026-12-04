@@ -126,7 +126,20 @@ gösterir, tüm testler (38) geçer.
 
 #### Kalan Phase 2 modülleri
 
-- **2.2 Brief oluşturucu:** tur verisinden brief; **tur gerçekleri değiştirilmez**.
+- **2.2 Brief oluşturucu:** tur verisinden brief; **tur gerçekleri değiştirilmez**. ✅ TAMAMLANDI
+  - [x] `schemas/brief.py`: katı JSON şeması (`CampaignBrief`)
+  - [x] `services/brief.py`: tur gerçeklerinden prompt, JSON çıkarma (code fence
+        toleransı), şema doğrulama; AI çıktı hatası → 502
+  - [x] **Celery arka plan görevi** + `ai_jobs` (kuyruk→çalışıyor→başarılı/hatalı)
+  - [x] API: `POST …/campaigns/{id}/brief` (202 + job_id), `GET …/brief`,
+        `GET /jobs/{id}`, `GET /jobs`
+  - [x] Web: kampanyada "Brief Üret" + canlı ilerleme + brief görünümü (ana mesaj,
+        sloganlar, konseptler, reklam metni, hashtag'ler)
+  - **Test (geçti):** 61 test (JSON çıkarma, şema doğrulama/red, iş başarı/hata,
+    uç nokta kuyruklama). **Gerçek uçtan uca:** `qwen3:30b` ile Kapadokya turu
+    brief'i üretildi; destinasyon/fiyat/tarih/dahil hizmetler **aynen korundu**.
+  - Not: `brief` üretimi şu an senkron worker görevi; **SSE ile canlı akış** ve
+    görsel üretimi (2.3) için ortak iş altyapısı hazır.
 - **2.3 Görsel üretim:** ComfyUI adapter; workflow enjeksiyonu; `ai_jobs` + ilerleme.
 - **2.4 Tasarım şablonları:** Template Engine; logo/başlık/görsel/fiyat/tarih/CTA alanları.
 - **2.5 Format uyarlama:** 1080×1080, 1080×1350, 1080×1920, 1920×1080 ve özel boyutlar.

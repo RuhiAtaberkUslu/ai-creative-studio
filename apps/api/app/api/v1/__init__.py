@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api.v1 import brands, dashboard, health, media, projects, providers
+from app.api.v1 import brands, dashboard, health, jobs, media, projects, providers
 
 api_router = APIRouter()
 api_router.include_router(health.router)
@@ -11,3 +11,4 @@ api_router.include_router(brands.router)
 api_router.include_router(projects.router)
 api_router.include_router(dashboard.router)
 api_router.include_router(providers.router)
+api_router.include_router(jobs.router)
