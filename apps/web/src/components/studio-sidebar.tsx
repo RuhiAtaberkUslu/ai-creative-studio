@@ -8,6 +8,7 @@ type ModuleEntry = {
 const MODULES: ModuleEntry[] = [
   { name: "Dashboard", href: "/" },
   { name: "Brand Intelligence", href: "/brands" },
+  { name: "Projeler & Turlar", href: "/projects" },
   { name: "Campaign Creator", href: null },
   { name: "AI Design Studio", href: null },
   { name: "AI Motion Studio", href: null },

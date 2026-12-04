@@ -72,14 +72,20 @@ Durum etiketleri: `[ ]` bekliyor · `[~]` devam ediyor · `[x]` tamam.
 - **Not:** Marka silindiğinde varlıkları cascade silinir; ilişkili `media_files`
   kayıtları korunur (ileride "kullanılmayan medya temizliği" görevi eklenebilir).
 
-### Modül 1.5 — Proje ve Tur Yönetimi
-- [ ] Proje CRUD
-- [ ] Tur CRUD (tüm tur alanları)
-- [ ] Kampanya (taslak) CRUD
-- [ ] Proje ↔ tur ↔ kampanya ilişkileri
-- [ ] Sürüm kaydı (`versions`) proje güncellemelerinde
-- **Test:** Tur oluştur, projeye bağla, güncelle, sürüm geçmişini doğrula.
-- **Kabul:** Tur bilgileri girilip kaydedilir; geçmiş tutulur.
+### Modül 1.5 — Proje ve Tur Yönetimi ✅ TAMAMLANDI
+- [x] Proje CRUD (tip/durum Literal doğrulaması ile)
+- [x] Tur CRUD (tüm alanlar: destinasyon, tarih, fiyat, dahil/hariç, konaklama,
+      ulaşım, program, hedef kitle, rezervasyon, kampanya amacı)
+- [x] Kampanya (taslak) CRUD
+- [x] Proje ↔ tur ↔ kampanya ilişkileri + nested endpoint'ler
+- [x] Sürüm kaydı (`versions`): proje/tur/kampanya oluşturma ve güncellemede
+- [x] Audit kayıtları
+- [x] Web: `/projects` liste + oluşturma; `/projects/[id]` detay (tur yöneticisi,
+      kampanya yöneticisi, sürüm geçmişi)
+- **Test (geçti):** 36 test — proje CRUD + sürüm artışı, 404, geçersiz tip,
+  turlar (Türkçe karakter/JSONB), kampanya, cascade silme. Gerçek `curl` ile
+  proje+tur+kampanya oluşturulup detay sayfası doğrulandı; tsc + eslint temiz.
+- **Kabul:** Tur bilgileri girilip kaydedilir; sürüm geçmişi tutulur.
 
 ### Modül 1.6 — Dashboard
 - [ ] Son projeler

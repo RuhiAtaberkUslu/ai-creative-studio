@@ -1,0 +1,190 @@
+"""Proje, tur, kampanya ve sürüm API endpoint'leri."""
+
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter, Depends, Query, Response
+from sqlalchemy.orm import Session
+
+from app.db.session import get_db
+from app.schemas.project import (
+    CampaignCreate,
+    CampaignRead,
+    CampaignUpdate,
+    ProjectCreate,
+    ProjectRead,
+    ProjectUpdate,
+    TourCreate,
+    TourRead,
+    TourUpdate,
+    VersionRead,
+)
+from app.services import project as project_service
+from app.services import version as version_service
+
+router = APIRouter(prefix="/projects", tags=["projects"])
+
+
+# --- Proje ---
+
+
+@router.get("", response_model=list[ProjectRead])
+def list_projects(
+    status: str | None = Query(None), db: Session = Depends(get_db)
+) -> list[ProjectRead]:
+    return [
+        ProjectRead.model_validate(p)
+        for p in project_service.list_projects(db, status=status)
+    ]
+
+
+@router.post("", response_model=ProjectRead, status_code=201)
+def create_project(
+    data: ProjectCreate, db: Session = Depends(get_db)
+) -> ProjectRead:
+    return ProjectRead.model_validate(project_service.create_project(db, data))
+
+
+@router.get("/{project_id}", response_model=ProjectRead)
+def get_project(project_id: uuid.UUID, db: Session = Depends(get_db)) -> ProjectRead:
+    return ProjectRead.model_validate(
+        project_service.get_project_or_404(db, project_id)
+    )
+
+
+@router.patch("/{project_id}", response_model=ProjectRead)
+def update_project(
+    project_id: uuid.UUID, data: ProjectUpdate, db: Session = Depends(get_db)
+) -> ProjectRead:
+    project = project_service.get_project_or_404(db, project_id)
+    return ProjectRead.model_validate(
+        project_service.update_project(db, project, data)
+    )
+
+
+@router.delete("/{project_id}", status_code=204)
+def delete_project(project_id: uuid.UUID, db: Session = Depends(get_db)) -> Response:
+    project = project_service.get_project_or_404(db, project_id)
+    project_service.delete_project(db, project)
+    return Response(status_code=204)
+
+
+@router.get("/{project_id}/versions", response_model=list[VersionRead])
+def list_project_versions(
+    project_id: uuid.UUID, db: Session = Depends(get_db)
+) -> list[VersionRead]:
+    project = project_service.get_project_or_404(db, project_id)
+    return [
+        VersionRead.model_validate(v)
+        for v in version_service.list_versions(db, "project", project.id)
+    ]
+
+
+# --- Tur ---
+
+
+@router.get("/{project_id}/tours", response_model=list[TourRead])
+def list_tours(project_id: uuid.UUID, db: Session = Depends(get_db)) -> list[TourRead]:
+    project = project_service.get_project_or_404(db, project_id)
+    return [TourRead.model_validate(t) for t in project_service.list_tours(db, project)]
+
+
+@router.post("/{project_id}/tours", response_model=TourRead, status_code=201)
+def create_tour(
+    project_id: uuid.UUID, data: TourCreate, db: Session = Depends(get_db)
+) -> TourRead:
+    project = project_service.get_project_or_404(db, project_id)
+    return TourRead.model_validate(project_service.create_tour(db, project, data))
+
+
+@router.get("/{project_id}/tours/{tour_id}", response_model=TourRead)
+def get_tour(
+    project_id: uuid.UUID, tour_id: uuid.UUID, db: Session = Depends(get_db)
+) -> TourRead:
+    project = project_service.get_project_or_404(db, project_id)
+    return TourRead.model_validate(project_service.get_tour_or_404(db, project, tour_id))
+
+
+@router.patch("/{project_id}/tours/{tour_id}", response_model=TourRead)
+def update_tour(
+    project_id: uuid.UUID,
+    tour_id: uuid.UUID,
+    data: TourUpdate,
+    db: Session = Depends(get_db),
+) -> TourRead:
+    project = project_service.get_project_or_404(db, project_id)
+    tour = project_service.get_tour_or_404(db, project, tour_id)
+    return TourRead.model_validate(project_service.update_tour(db, tour, data))
+
+
+@router.delete("/{project_id}/tours/{tour_id}", status_code=204)
+def delete_tour(
+    project_id: uuid.UUID, tour_id: uuid.UUID, db: Session = Depends(get_db)
+) -> Response:
+    project = project_service.get_project_or_404(db, project_id)
+    tour = project_service.get_tour_or_404(db, project, tour_id)
+    project_service.delete_tour(db, tour)
+    return Response(status_code=204)
+
+
+@router.get("/{project_id}/tours/{tour_id}/versions", response_model=list[VersionRead])
+def list_tour_versions(
+    project_id: uuid.UUID, tour_id: uuid.UUID, db: Session = Depends(get_db)
+) -> list[VersionRead]:
+    project = project_service.get_project_or_404(db, project_id)
+    tour = project_service.get_tour_or_404(db, project, tour_id)
+    return [
+        VersionRead.model_validate(v)
+        for v in version_service.list_versions(db, "tour", tour.id)
+    ]
+
+
+# --- Kampanya ---
+
+
+@router.get("/{project_id}/campaigns", response_model=list[CampaignRead])
+def list_campaigns(
+    project_id: uuid.UUID, db: Session = Depends(get_db)
+) -> list[CampaignRead]:
+    project = project_service.get_project_or_404(db, project_id)
+    return [
+        CampaignRead.model_validate(c)
+        for c in project_service.list_campaigns(db, project)
+    ]
+
+
+@router.post("/{project_id}/campaigns", response_model=CampaignRead, status_code=201)
+def create_campaign(
+    project_id: uuid.UUID, data: CampaignCreate, db: Session = Depends(get_db)
+) -> CampaignRead:
+    project = project_service.get_project_or_404(db, project_id)
+    return CampaignRead.model_validate(
+        project_service.create_campaign(db, project, data)
+    )
+
+
+@router.patch(
+    "/{project_id}/campaigns/{campaign_id}", response_model=CampaignRead
+)
+def update_campaign(
+    project_id: uuid.UUID,
+    campaign_id: uuid.UUID,
+    data: CampaignUpdate,
+    db: Session = Depends(get_db),
+) -> CampaignRead:
+    project = project_service.get_project_or_404(db, project_id)
+    campaign = project_service.get_campaign_or_404(db, project, campaign_id)
+    return CampaignRead.model_validate(
+        project_service.update_campaign(db, campaign, data)
+    )
+
+
+@router.delete("/{project_id}/campaigns/{campaign_id}", status_code=204)
+def delete_campaign(
+    project_id: uuid.UUID, campaign_id: uuid.UUID, db: Session = Depends(get_db)
+) -> Response:
+    project = project_service.get_project_or_404(db, project_id)
+    campaign = project_service.get_campaign_or_404(db, project, campaign_id)
+    project_service.delete_campaign(db, campaign)
+    return Response(status_code=204)
