@@ -182,11 +182,17 @@ def render_design(
 
 
 def list_designs(
-    db: Session, *, project_id: uuid.UUID | None = None, limit: int = 100
+    db: Session,
+    *,
+    project_id: uuid.UUID | None = None,
+    status: str | None = None,
+    limit: int = 100,
 ) -> list[Design]:
     stmt = select(Design).order_by(Design.created_at.desc()).limit(limit)
     if project_id:
         stmt = stmt.where(Design.project_id == project_id)
+    if status:
+        stmt = stmt.where(Design.status == status)
     return list(db.execute(stmt).scalars().all())
 
 
