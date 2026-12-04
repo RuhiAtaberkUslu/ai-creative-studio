@@ -24,6 +24,12 @@ from app.services.audit import record_audit
 from app.services.brief import extract_json
 from app.services.jobs import mark_failed, mark_running, mark_succeeded
 
+# Her sahne görseli için tutarlı fotoğrafik stil (kod tarafında da zorlanır).
+STYLE_SUFFIX = (
+    ", photorealistic travel photograph, cinematic natural light, 35mm, "
+    "high detail, sharp focus, no text, no watermark, no ui, no screenshot"
+)
+
 
 def _facts(tour: Tour | None, campaign: Campaign | None, brief: CampaignBrief | None) -> str:
     lines: list[str] = []
@@ -88,7 +94,14 @@ def build_prompt(
         "- camera_movement: push-in, pan-left, drone-orbit, dolly, tilt gibi.\n"
         "- duration_seconds: 3-6 (tamsayı).\n"
         "- on_screen_text: kısa, Türkçe (en fazla ~6 kelime).\n"
-        "- image_prompt: İngilizce ve metinsiz (no text).\n"
+        "- image_prompt: İngilizce, virgüllü, 12-25 kelime. MUTLAKA gerçek destinasyonun "
+        "FOTOĞRAFİK bir sahnesi olsun (manzara, mimari, yerel yaşam, yemek, aktivite, tren). "
+        "Işık ve atmosfer belirt (golden hour, snowfall, moody). KESİNLİKLE yasak: telefon/"
+        "ekran/mockup, arayüz (UI), düğme, uygulama, afiş/poster, infografik, harita grafiği, "
+        "çizim/illüstrasyon, yazı/metin/logo içeren görseller. map sahnesi için de fotoğrafik "
+        "bir rota-manzarası yaz; on_screen_text rota metnidir.\n"
+        "- cta sahnesi de fotoğrafik ve davetkâr bir manzara olsun (rezervasyon ekranı DEĞİL).\n"
+        "- image_prompt (map hariç) şu stil sonekiyle bitsin: \"" + STYLE_SUFFIX.strip(", ") + "\".\n"
         "- aspect_ratio: 9:16.\n"
         "- SADECE bu JSON nesnesini döndür; 'properties', '$defs', 'type', 'required' "
         "gibi ŞEMA anahtarlarını YAZMA."
@@ -107,7 +120,7 @@ def generate_storyboard(
     result = provider.generate(user, system=system, temperature=0.7)
     data = extract_json(result.text)
     try:
-        return Storyboard.model_validate(data)
+        story = Storyboard.model_validate(data)
     except PydanticValidationError as exc:
         raise AppError(
             "AI storyboard çıktısı şemaya uymadı.",
@@ -115,6 +128,14 @@ def generate_storyboard(
             code="storyboard_schema_error",
             details={"errors": [e.get("msg") for e in exc.errors()][:6]},
         ) from exc
+    # Model stil sonekini unutsa bile her fotoğrafik sahneye zorla ekle (tutarlılık).
+    for scene in story.scenes:
+        if scene.type == "map":
+            continue
+        prompt = (scene.image_prompt or "").rstrip(" .,")
+        if "photorealistic" not in prompt.lower():
+            scene.image_prompt = prompt + STYLE_SUFFIX
+    return story
 
 
 def create_storyboard_job(

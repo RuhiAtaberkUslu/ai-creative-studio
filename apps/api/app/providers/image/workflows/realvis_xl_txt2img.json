@@ -39,7 +39,7 @@
     "class_type": "CLIPTextEncode",
     "inputs": {
       "clip": ["4", 1],
-      "text": "worst quality, low quality, blurry, watermark, text, logo, deformed, ugly"
+      "text": "worst quality, low quality, blurry, watermark, text, logo, signature, deformed, ugly, ui, user interface, screenshot, phone screen, mockup, app interface, buttons, infographic, poster, graphic design, illustration, cartoon, 3d render, oversaturated"
     }
   },
   "8": {

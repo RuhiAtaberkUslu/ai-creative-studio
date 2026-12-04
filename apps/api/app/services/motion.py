@@ -18,7 +18,7 @@ import tempfile
 import uuid
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -34,7 +34,7 @@ from app.services import brand as brand_service
 from app.services.jobs import mark_failed, mark_running, mark_succeeded
 from app.services.media import save_upload
 from app.services.motion_design import compose_scene_overlay, scrim_cover
-from app.services.template_render import _font, placeholder_hero
+from app.services.template_render import _font, _wrap_lines, placeholder_hero
 from app.storage import get_storage
 from app.storage.base import StorageBackend
 
@@ -199,56 +199,110 @@ def _map_marker_filter(scene: dict) -> str:
     return ",".join([glow, dot])
 
 
-def _outro_image(logo_bytes: bytes | None, contact: str, width: int, height: int, accent: tuple[int, int, int]) -> bytes:
-    base = Image.new("RGB", (width, height), (12, 15, 22))
+def _dark_card(width: int, height: int, accent: tuple[int, int, int]) -> Image.Image:
+    base = Image.new("RGB", (width, height), (11, 14, 20))
     draw = ImageDraw.Draw(base)
     for y in range(height):
         t = y / height
-        draw.line([(0, y), (width, y)], fill=(int(12 + 14 * t),) * 3)
-    if logo_bytes:
-        logo = Image.open(io.BytesIO(logo_bytes)).convert("RGBA")
-        target_h = int(height * 0.12)
-        ratio = target_h / logo.height
-        logo = logo.resize((int(logo.width * ratio), target_h))
-        base.paste(logo, ((width - logo.width) // 2, int(height * 0.34)), logo)
-    bar_w = int(width * 0.18)
-    draw.rectangle(
-        [(width - bar_w) // 2, int(height * 0.47), (width + bar_w) // 2, int(height * 0.47) + 6],
-        fill=accent,
+        draw.line([(0, y), (width, y)], fill=(int(10 + 16 * t), int(13 + 18 * t), int(19 + 24 * t)))
+    glow = Image.new("RGB", (width, height), (0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    gd.ellipse(
+        [-int(width * 0.1), int(height * 0.26), int(width * 1.1), int(height * 0.74)],
+        fill=tuple(int(c * 0.30) for c in accent),
     )
-    if contact:
-        font = _font(int(width * 0.05), True, "display")
-        b = draw.textbbox((0, 0), contact, font=font)
-        draw.text(((width - (b[2] - b[0])) // 2 - b[0], int(height * 0.52)), contact, font=font, fill=(255, 255, 255))
+    glow = glow.filter(ImageFilter.GaussianBlur(140))
+    return ImageChops.add(base, glow)
+
+
+def _center(draw: ImageDraw.ImageDraw, cx: int, y: int, text: str, font, fill, shadow: bool = True) -> int:
+    box = draw.textbbox((0, 0), text, font=font)
+    x = cx - (box[2] - box[0]) // 2 - box[0]
+    if shadow:
+        draw.text((x + 3, y + 3), text, font=font, fill=(0, 0, 0))
+    draw.text((x, y), text, font=font, fill=fill)
+    return box[3] - box[1]
+
+
+def _fit_lines(draw, text: str, base: int, max_w: float, max_lines: int, bold: bool = True) -> tuple[list[str], int]:
+    lines, size = [], base
+    for size in range(int(base), 24, -2):
+        font = _font(size, bold, "display")
+        lines = _wrap_lines(draw, text.upper(), font, max_w)
+        if len(lines) <= max_lines:
+            break
+    return lines, size
+
+
+def _paste_logo(base: Image.Image, logo_bytes: bytes, target_h: int, top: int) -> int:
+    logo = Image.open(io.BytesIO(logo_bytes)).convert("RGBA")
+    ratio = target_h / logo.height
+    logo = logo.resize((int(logo.width * ratio), target_h))
+    base.paste(logo, ((base.width - logo.width) // 2, top), logo)
+    return top + target_h
+
+
+def _outro_image(
+    logo_bytes: bytes | None,
+    kicker: str,
+    phone: str,
+    whatsapp: str,
+    width: int,
+    height: int,
+    accent: tuple[int, int, int],
+) -> bytes:
+    """Markalı kapanış kartı: logo + 'Rezervasyon' + telefon + WhatsApp + aksan çizgisi."""
+    base = _dark_card(width, height, accent)
+    draw = ImageDraw.Draw(base)
+    cx = width // 2
+    y = int(height * 0.30)
+    if logo_bytes:
+        y = _paste_logo(base, logo_bytes, int(height * 0.12), y) + int(height * 0.04)
+
+    if kicker:
+        y += _center(draw, cx, y, kicker, _font(int(width * 0.055), False, "script"), accent) + int(height * 0.03)
+    if phone:
+        y += _center(draw, cx, y, phone, _font(int(width * 0.075), True, "display"), (255, 255, 255)) + int(height * 0.012)
+    bar_w = int(width * 0.20)
+    draw.rectangle([cx - bar_w // 2, y, cx + bar_w // 2, y + max(5, int(width * 0.006))], fill=accent)
+    y += int(height * 0.03)
+    if whatsapp:
+        _center(draw, cx, y, f"WhatsApp  {whatsapp}", _font(int(width * 0.032), False, "body"), (225, 230, 238), shadow=False)
+
     buffer = io.BytesIO()
     base.save(buffer, format="PNG")
     return buffer.getvalue()
 
 
-def _intro_image(logo_bytes: bytes | None, title: str, width: int, height: int, accent: tuple[int, int, int]) -> bytes:
-    base = Image.new("RGB", (width, height), (12, 15, 22))
+def _intro_image(
+    logo_bytes: bytes | None,
+    title: str,
+    kicker: str,
+    width: int,
+    height: int,
+    accent: tuple[int, int, int],
+) -> bytes:
+    """Başlık kartı: logo (varsa) + script marka + büyük tur adı + aksan çizgisi."""
+    base = _dark_card(width, height, accent)
     draw = ImageDraw.Draw(base)
-    for y in range(height):
-        t = y / height
-        draw.line([(0, y), (width, y)], fill=(int(12 + 16 * t),) * 3)
+    cx = width // 2
+    y = int(height * 0.30)
     if logo_bytes:
-        logo = Image.open(io.BytesIO(logo_bytes)).convert("RGBA")
-        target_h = int(height * 0.11)
-        ratio = target_h / logo.height
-        logo = logo.resize((int(logo.width * ratio), target_h))
-        base.paste(logo, ((width - logo.width) // 2, int(height * 0.32)), logo)
-    if title:
-        measure = ImageDraw.Draw(Image.new("L", (4, 4)))
-        size = int(width * 0.085)
-        for _ in range(40):
-            font = _font(size, True, "display")
-            if measure.textbbox((0, 0), title, font=font)[2] <= width * 0.86 or size <= 26:
-                break
-            size -= 4
-        box = measure.textbbox((0, 0), title, font=font)
-        draw.text(((width - (box[2] - box[0])) // 2 - box[0], int(height * 0.46)), title, font=font, fill=(255, 255, 255))
-        bar_w = int(width * 0.18)
-        draw.rectangle([(width - bar_w) // 2, int(height * 0.44), (width + bar_w) // 2, int(height * 0.44) + 6], fill=accent)
+        y = _paste_logo(base, logo_bytes, int(height * 0.11), y) + int(height * 0.04)
+
+    if kicker:
+        y += _center(draw, cx, y, kicker, _font(int(width * 0.052), False, "script"), accent) + int(height * 0.03)
+
+    max_w = width * 0.82
+    lines, size = _fit_lines(draw, title, int(width * 0.090), max_w, 3)
+    line_h = int(size * 1.06)
+    for line in lines:
+        _center(draw, cx, y, line, _font(size, True, "display"), (255, 255, 255))
+        y += line_h
+    y += int(height * 0.02)
+    bar_w = int(width * 0.22)
+    draw.rectangle([cx - bar_w // 2, y, cx + bar_w // 2, y + max(5, int(width * 0.007))], fill=accent)
+
     buffer = io.BytesIO()
     base.save(buffer, format="PNG")
     return buffer.getvalue()
@@ -536,8 +590,11 @@ def run_motion_job(
     try:
         accent = _accent(db, project)
         hero = _project_hero(db, active_storage, video.project_id)
+        brand_name = ""
         logo_bytes = None
         if project and project.brand_id:
+            brand = db.get(Brand, project.brand_id)
+            brand_name = brand.name if brand else ""
             logo_id = brand_service.primary_logo_media_id(db, project.brand_id)
             if logo_id:
                 logo_media = db.get(MediaFile, logo_id)
@@ -563,7 +620,7 @@ def run_motion_job(
 
         intro_title = tour.name.upper() if (tour and tour.name) else ""
         scenes.append({
-            "media": _intro_image(logo_bytes, intro_title, width, height, accent),
+            "media": _intro_image(logo_bytes, intro_title, brand_name, width, height, accent),
             "kind": "image", "duration": 2.4,
             "zoom_speed": 0.0022, "transition": "fade", "accent_hex": accent_hex,
         })
@@ -651,12 +708,11 @@ def run_motion_job(
             })
 
         # Kapanış kartı
-        contact = ""
-        phone = ((tour.booking_info or {}) if tour else {}).get("phone")
-        if phone:
-            contact = f"Rezervasyon: {phone}"
+        booking = (tour.booking_info or {}) if tour else {}
+        phone = booking.get("phone") or ""
+        whatsapp = booking.get("whatsapp") or ""
         scenes.append({
-            "media": _outro_image(logo_bytes, contact, width, height, accent),
+            "media": _outro_image(logo_bytes, "Rezervasyon", phone, whatsapp, width, height, accent),
             "kind": "image", "duration": 3.0,
             "zoom_speed": 0.0016, "transition": "fadeblack", "accent_hex": accent_hex,
         })
