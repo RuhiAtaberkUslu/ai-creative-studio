@@ -125,7 +125,7 @@ def render_post(
 ) -> bytes:
     width = int(layout.get("width", 1080))
     height = int(layout.get("height", 1350))
-    scale = width / 1080
+    scale = min(width / 1080, height / 1350)
     palette = layout.get("palette", {})
 
     if transparent:
@@ -242,13 +242,14 @@ def render_post(
             font = _font(size, True)
             pad = int(40 * scale)
             bh = int(element.get("height", 96) * scale)
+            right = (width // 2 - pad) if element.get("half") else (width - pad)
             draw.rounded_rectangle(
-                [pad, cy - bh // 2, width - pad, cy + bh // 2],
+                [pad, cy - bh // 2, right, cy + bh // 2],
                 radius=int(24 * scale),
                 fill=bg,
             )
             text = f"\u260e {phone}    \U0001F4AC {whatsapp}".strip()
-            _draw_centered(draw, width // 2, cy, text, font, color)
+            _draw_centered(draw, (pad + right) // 2, cy, text, font, color)
 
     buffer = io.BytesIO()
     canvas.save(buffer, format="PNG")
@@ -339,7 +340,7 @@ def render_layered_svg(
 
     width = int(layout.get("width", 1080))
     height = int(layout.get("height", 1350))
-    scale = width / 1080
+    scale = min(width / 1080, height / 1350)
     palette = layout.get("palette", {})
 
     def res(color: str | None) -> str:
@@ -444,11 +445,13 @@ def render_layered_svg(
             text = f"\u260e {phone}    \U0001F4AC {whatsapp}".strip()
             pad = 40 * scale
             bh = float(element.get("height", 96)) * scale
+            bar_right = (width / 2 - pad) if element.get("half") else (width - pad)
+            bar_width = bar_right - pad
             layers.append(
                 f'<g id="layer-{index}-contact" data-name="Iletisim">'
-                f'<rect x="{pad:.1f}" y="{cy - bh / 2:.1f}" width="{width - pad * 2:.1f}" '
+                f'<rect x="{pad:.1f}" y="{cy - bh / 2:.1f}" width="{bar_width:.1f}" '
                 f'height="{bh:.1f}" rx="{24 * scale:.1f}" fill="{bg}"/>'
-                f'<text x="{width / 2:.1f}" y="{cy:.1f}" text-anchor="middle" '
+                f'<text x="{(pad + bar_right) / 2:.1f}" y="{cy:.1f}" text-anchor="middle" '
                 f'dominant-baseline="central" '
                 f'font-family="StudioSans, DejaVu Sans, Arial, sans-serif" font-size="{size}" '
                 f'font-weight="bold" fill="{color}">{_esc(text)}</text></g>'

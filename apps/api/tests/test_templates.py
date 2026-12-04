@@ -191,3 +191,24 @@ def test_list_and_delete_designs(client: TestClient) -> None:
 
     assert client.delete(f"/api/v1/designs/{design['id']}").status_code == 204
     assert client.get(f"/api/v1/designs?project_id={project_id}").json() == []
+
+
+def test_adapt_layout_formats() -> None:
+    layout = template_service.build_layout(
+        template_service.DEFAULT_THEMES[0]["palette"]
+    )
+
+    story = template_service.adapt_layout(layout, 1080, 1920)
+    assert (story["width"], story["height"]) == (1080, 1920)
+    assert len(story["elements"]) == len(layout["elements"])
+
+    landscape = template_service.adapt_layout(layout, 1920, 1080)
+    assert (landscape["width"], landscape["height"]) == (1920, 1080)
+    assert landscape["hero_area"] == [0.5, 0.0, 1.0, 1.0]
+    assert any(el.get("type") == "block" for el in landscape["elements"])
+    # İçerik sol yarıya alınmalı.
+    assert all(
+        el.get("x") == 0.25
+        for el in landscape["elements"]
+        if el.get("type") in {"text", "band", "chips", "price"}
+    )

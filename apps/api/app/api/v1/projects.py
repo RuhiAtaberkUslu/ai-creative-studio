@@ -297,5 +297,6 @@ def render_design(
         logo_bytes=logo_bytes,
         overrides=data.overrides,
         palette=data.palette,
+        format_id=data.format_id,
     )
     return DesignRead.model_validate(design)

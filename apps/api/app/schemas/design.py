@@ -35,6 +35,7 @@ class DesignRenderRequest(BaseModel):
     hero_media_id: uuid.UUID | None = None
     overrides: dict = Field(default_factory=dict)
     palette: dict | None = None
+    format_id: str | None = None
 
 
 class DesignPreviewRequest(BaseModel):
@@ -43,6 +44,7 @@ class DesignPreviewRequest(BaseModel):
     hero_media_id: uuid.UUID | None = None
     overrides: dict = Field(default_factory=dict)
     palette: dict | None = None
+    format_id: str | None = None
 
 
 class DesignRead(BaseModel):

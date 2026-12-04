@@ -6,6 +6,7 @@ tema tanımlar. Aynı düzen farklı paletlerle renklenir.
 
 from __future__ import annotations
 
+import copy
 import uuid
 
 from sqlalchemy import select
@@ -45,6 +46,46 @@ SPLIT_THEMES: list[dict] = [
     {"name": "Bölünmüş Kırmızı", "palette": {"primary": "#D32F2F", "primary_dark": "#9E1B1B", "text": "#F4F1E8", "background": "#141821"}},
     {"name": "Bölünmüş Mavi", "palette": {"primary": "#2E7BE0", "primary_dark": "#0D47A1", "text": "#EAF1FB", "background": "#0E1726"}},
 ]
+
+# Hedef çıktı formatları (kanvas boyutları).
+FORMATS: list[dict] = [
+    {"id": "portrait", "name": "Post 4:5", "width": 1080, "height": 1350},
+    {"id": "square", "name": "Kare 1:1", "width": 1080, "height": 1080},
+    {"id": "story", "name": "Story / Reels 9:16", "width": 1080, "height": 1920},
+    {"id": "landscape", "name": "YouTube 16:9", "width": 1920, "height": 1080},
+]
+
+
+def get_format(format_id: str) -> dict | None:
+    return next((item for item in FORMATS if item["id"] == format_id), None)
+
+
+def adapt_layout(layout: dict, width: int, height: int) -> dict:
+    """Bir düzeni hedef boyuta uyarlar.
+
+    Dikey/kare: elementler oransal konumlarını korur (otomatik yerleşir).
+    Yatay (16:9): içerik sol yarıya alınır, hero sağ yarıya, arka plan bloğu eklenir.
+    """
+
+    adapted = copy.deepcopy(layout)
+    adapted["width"] = width
+    adapted["height"] = height
+
+    if width > height:  # yatay
+        adapted["hero_area"] = [0.5, 0.0, 1.0, 1.0]
+        elements: list[dict] = [
+            {"type": "block", "x": 0.0, "y": 0.0, "w": 0.5, "h": 1.0, "bg": "@background"}
+        ]
+        for element in adapted.get("elements", []):
+            item = copy.deepcopy(element)
+            if item.get("type") in {"text", "band", "chips", "price", "logo", "contact"}:
+                item["x"] = 0.25
+            if item.get("type") == "contact":
+                item["half"] = True
+            elements.append(item)
+        adapted["elements"] = elements
+
+    return adapted
 
 
 def build_layout(palette: dict) -> dict:

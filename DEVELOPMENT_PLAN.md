@@ -161,7 +161,14 @@ gösterir, tüm testler (38) geçer.
   - [x] Tasarım detayında "Katmanlı SVG indir" + "Vektörde düzenle"
   - Hedef stil: [`docs/DESIGN_LANGUAGE.md`](docs/DESIGN_LANGUAGE.md).
   - Not: Hero şimdilik geçici gradyan; ComfyUI modeli inince AI hero ile test edilecek.
-- **2.5 Format uyarlama:** 1080×1080, 1080×1350, 1080×1920, 1920×1080 ve özel boyutlar.
+- **2.5 Format uyarlama:** 1080×1080 (kare), 1080×1920 (story/reels), 1920×1080
+  (YouTube) ve 1080×1350 (post). ✅ TAMAMLANDI
+  - [x] `FORMATS` + `adapt_layout`: dikey/karede oransal yerleşim; **yatayda** içerik sol
+        yarıya, hero sağ yarıya, arka plan bloğu eklenir
+  - [x] Render orana duyarlı ölçekleme (`min(w/1080, h/1350)`), iletişim barı yarı-genişlik
+  - [x] API: `GET /templates/formats`; render/preview `format_id` kabul eder
+  - [x] Web: Tasarım Stüdyosu'nda **çıktı boyutu** seçici (canlı önizleme + kaydet)
+  - **Test (geçti):** 75 test; gerçek render: kare/story/landscape boyutları doğrulandı.
 - **2.6 Quality Control:** logo, renk, font, Türkçe karakter, tarih/fiyat, ölçü, okunabilirlik.
 - **Metin katmanı:** AI görselindeki yazı kullanılmaz; metin ayrı katman olarak basılır.
 

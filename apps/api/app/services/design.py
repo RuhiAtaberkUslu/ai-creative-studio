@@ -20,6 +20,7 @@ from app.models.media import MediaFile
 from app.models.project import Project, Tour
 from app.models.template import Template
 from app.services.media import save_upload
+from app.services.templates import adapt_layout, get_format
 from app.services.template_render import (
     build_ora,
     placeholder_hero,
@@ -104,8 +105,13 @@ def render_design(
     logo_bytes: bytes | None = None,
     overrides: dict | None = None,
     palette: dict | None = None,
+    format_id: str | None = None,
 ) -> tuple[Design, MediaFile]:
     layout = with_palette(template.layout or {}, palette)
+    if format_id:
+        fmt = get_format(format_id)
+        if fmt is not None:
+            layout = adapt_layout(layout, fmt["width"], fmt["height"])
     width = int(layout.get("width", 1080))
     height = int(layout.get("height", 1350))
 

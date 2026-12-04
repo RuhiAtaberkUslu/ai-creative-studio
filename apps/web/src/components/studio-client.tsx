@@ -24,6 +24,8 @@ type MediaItem = { id: string; origin: string; mime_type: string | null };
 
 type DesignItem = { id: string; media_file_id: string; kind: string };
 
+type Format = { id: string; name: string; width: number; height: number };
+
 const EMPTY_OVERRIDES = { title: "", subtitle: "", emphasis: "", price_label: "" };
 
 export function StudioClient({ templates }: { templates: Template[] }) {
@@ -31,6 +33,8 @@ export function StudioClient({ templates }: { templates: Template[] }) {
   const [tours, setTours] = useState<Tour[]>([]);
   const [heroOptions, setHeroOptions] = useState<MediaItem[]>([]);
   const [projectDesigns, setProjectDesigns] = useState<DesignItem[]>([]);
+  const [formats, setFormats] = useState<Format[]>([]);
+  const [formatId, setFormatId] = useState("portrait");
   const [projectId, setProjectId] = useState("");
   const [tourId, setTourId] = useState("");
   const [heroMediaId, setHeroMediaId] = useState("");
@@ -50,6 +54,13 @@ export function StudioClient({ templates }: { templates: Template[] }) {
       .get<Project[]>("/api/v1/projects")
       .then(setProjects)
       .catch(() => setProjects([]));
+  }, []);
+
+  useEffect(() => {
+    api
+      .get<Format[]>("/api/v1/templates/formats")
+      .then(setFormats)
+      .catch(() => setFormats([]));
   }, []);
 
   useEffect(() => {
@@ -102,6 +113,7 @@ export function StudioClient({ templates }: { templates: Template[] }) {
         project_id: projectId || null,
         tour_id: tourId || null,
         hero_media_id: heroMediaId || null,
+        format_id: formatId,
         overrides: Object.fromEntries(
           Object.entries(overrides).filter(([, value]) => value.trim() !== ""),
         ),
@@ -122,7 +134,7 @@ export function StudioClient({ templates }: { templates: Template[] }) {
       active = false;
       clearTimeout(handle);
     };
-  }, [templateId, projectId, tourId, heroMediaId, overrides]);
+  }, [templateId, projectId, tourId, heroMediaId, overrides, formatId]);
 
   async function generate() {
     if (!projectId || !templateId) return;
@@ -136,6 +148,7 @@ export function StudioClient({ templates }: { templates: Template[] }) {
         template_id: templateId,
         tour_id: tourId || null,
         hero_media_id: heroMediaId || null,
+        format_id: formatId,
       };
       if (Object.keys(cleanOverrides).length > 0) body.overrides = cleanOverrides;
       const design = await api.post<{ media_file_id: string }>(
@@ -238,6 +251,21 @@ export function StudioClient({ templates }: { templates: Template[] }) {
                 {tours.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="text-sm md:col-span-2">
+              <span className="mb-1 block text-muted">Çıktı boyutu</span>
+              <select
+                value={formatId}
+                onChange={(e) => setFormatId(e.target.value)}
+                className={`${input} w-full`}
+              >
+                {formats.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name} · {f.width}×{f.height}
                   </option>
                 ))}
               </select>

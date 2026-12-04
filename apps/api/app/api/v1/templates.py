@@ -42,6 +42,11 @@ def seed_templates(db: Session = Depends(get_db)) -> dict:
     return {"created": created}
 
 
+@router.get("/formats")
+def list_formats() -> list[dict]:
+    return template_service.FORMATS
+
+
 @router.get("/{template_id}/preview.png")
 def template_preview(template_id: uuid.UUID, db: Session = Depends(get_db)) -> Response:
     template = template_service.get_template_or_404(db, template_id)
@@ -67,6 +72,10 @@ def template_render_preview(
 
     template = template_service.get_template_or_404(db, template_id)
     layout = design_service.with_palette(template.layout or {}, data.palette)
+    if data.format_id:
+        fmt = template_service.get_format(data.format_id)
+        if fmt is not None:
+            layout = template_service.adapt_layout(layout, fmt["width"], fmt["height"])
     width = int(layout.get("width", 1080))
     height = int(layout.get("height", 1350))
 
