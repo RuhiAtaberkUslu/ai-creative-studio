@@ -1,0 +1,17 @@
+# AI Creative Studio — API bağımlılıkları
+# Sürümler minimum alt sınır olarak verilir; kilitli sürümler image build
+# sırasında çözülür. İleride `pip freeze` ile sabitlenebilir.
+
+fastapi>=0.115
+uvicorn[standard]>=0.32
+pydantic>=2.9
+pydantic-settings>=2.6
+sqlalchemy>=2.0
+psycopg[binary]>=3.2
+alembic>=1.14
+celery[redis]>=5.4
+redis>=5.2
+packaging>=24.0
+python-multipart>=0.0.12
+pillow>=11.0
+httpx>=0.28

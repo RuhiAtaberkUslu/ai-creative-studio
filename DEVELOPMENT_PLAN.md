@@ -9,16 +9,20 @@ Durum etiketleri: `[ ]` bekliyor · `[~]` devam ediyor · `[x]` tamam.
 
 ## PHASE 1 — FOUNDATION
 
-### Modül 1.1 — Altyapı ve Monorepo İskeleti
-- [ ] `docker-compose.yml`: postgres, redis, api, web, worker servisleri
-- [ ] `apps/api/Dockerfile` ve `apps/web/Dockerfile`
-- [ ] FastAPI iskeleti: `main.py`, `/api/v1/health`, CORS, settings
-- [ ] Next.js iskeleti: App Router, Tailwind, temel layout + dark mode
-- [ ] Celery worker iskeleti + boş görev
-- [ ] `.env.example` → `.env` akışı dokümante
-- **Test:** `docker compose up` sonrası `/api/v1/health` 200, web 3000'de açılır,
-  worker "ready" loglar.
-- **Kabul:** Beş servis ayakta; health yeşil; konsol hatasız.
+### Modül 1.1 — Altyapı ve Monorepo İskeleti ✅ TAMAMLANDI
+- [x] `docker-compose.yml`: postgres, redis, api, web, worker servisleri
+- [x] `apps/api/Dockerfile` ve `apps/web/Dockerfile`
+- [x] FastAPI iskeleti: `main.py`, `/api/v1/health`, CORS, settings
+- [x] Next.js iskeleti: App Router, Tailwind, temel layout + dark mode
+- [x] Celery worker iskeleti + `ping` görevi
+- [x] `.env.example` → `.env` akışı dokümante
+- **Test (geçti):** `docker compose up` sonrası `/api/v1/health` → `{"status":"ok",
+  database:ok, redis:ok}`; web `:3000` → HTTP 200 ve gerçek sağlık verisi;
+  Celery `ping` → `pong`; worker `ready`; `tsc --noEmit` temiz.
+- **Kabul:** Beş servis ayakta ve `healthy`; health yeşil; hata yok.
+- **Not:** Next.js 16.5 / `cacheComponents: true` — dinamik veri `Suspense` +
+  `connection()` ile çalışır. `celery[redis]` ekstrası (kombu `packaging`)
+  gerekliydi.
 
 ### Modül 1.2 — Veritabanı Katmanı
 - [ ] `app/db/base.py`, `session.py`

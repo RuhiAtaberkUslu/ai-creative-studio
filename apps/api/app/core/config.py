@@ -1,0 +1,70 @@
+"""Uygulama yapılandırması.
+
+Tüm ayarlar ortam değişkenlerinden okunur (.env). API anahtarları kaynak
+kodda tutulmaz; prensip gereği yalnızca ortamdan gelir.
+"""
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    # --- Genel ---
+    app_env: str = "development"
+    app_name: str = "AI Creative Studio"
+    app_base_url: str = "http://localhost:3000"
+    auth_enabled: bool = False
+
+    # --- Veritabanı ---
+    database_url: str = (
+        "postgresql+psycopg://acs:acs_dev_password@postgres:5432/ai_creative_studio"
+    )
+
+    # --- Redis / Celery ---
+    redis_url: str = "redis://redis:6379/0"
+    celery_broker_url: str = "redis://redis:6379/0"
+    celery_result_backend: str = "redis://redis:6379/1"
+
+    # --- Depolama ---
+    storage_backend: str = "local"
+    storage_root: str = "/app/data"
+
+    # --- AI sağlayıcıları ---
+    # Metin sağlayıcısı varsayılan olarak DEVRE DIŞI. Anahtar girilene kadar
+    # brief üretimi çalışmaz; sistem sahte çıktı üretmez.
+    text_provider: str = "disabled"
+    text_provider_api_key: str = ""
+    text_provider_model: str = ""
+
+    # Yerel ComfyUI (görsel üretimi)
+    comfyui_enabled: bool = True
+    comfyui_base_url: str = "http://host.docker.internal:8188"
+    comfyui_default_workflow: str = "default_txt2img"
+
+    # Video sağlayıcısı (varsayılan devre dışı)
+    video_provider: str = "disabled"
+    video_provider_api_key: str = ""
+
+    # --- Medya işleme ---
+    ffmpeg_path: str = "ffmpeg"
+    ffprobe_path: str = "ffprobe"
+
+    # --- Maliyet takibi ---
+    cost_tracking_enabled: bool = True
+
+    @property
+    def is_development(self) -> bool:
+        return self.app_env == "development"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
