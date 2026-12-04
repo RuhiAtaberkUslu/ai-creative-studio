@@ -48,6 +48,11 @@ export const api = {
       method: "PUT",
       body: body === undefined ? undefined : JSON.stringify(body),
     }),
+  patch: <T>(path: string, body?: unknown) =>
+    apiJson<T>(path, {
+      method: "PATCH",
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
   postForm: <T>(path: string, form: FormData) =>
     apiJson<T>(path, { method: "POST", body: form }),
   del: (path: string) => apiJson<void>(path, { method: "DELETE" }),

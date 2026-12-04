@@ -29,4 +29,11 @@ class StoryboardRequest(BaseModel):
 
 
 class MotionRenderRequest(BaseModel):
-    generate_scenes: bool = False
+    generate_scenes: bool = True
+    music_media_id: uuid.UUID | None = None
+
+
+class SceneUpdate(BaseModel):
+    source: str | None = None  # auto | ai_image | ai_video | archive
+    asset_id: uuid.UUID | None = None
+    request: str | None = None

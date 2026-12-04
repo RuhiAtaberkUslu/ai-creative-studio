@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { MotionRenderButton } from "@/components/motion-render-button";
+import { SceneControls } from "@/components/scene-controls";
 import { StudioSidebar } from "@/components/studio-sidebar";
 import { mediaContentUrl, serverGet } from "@/lib/api";
 
@@ -12,6 +13,9 @@ type Scene = {
   duration_seconds: number;
   on_screen_text: string;
   image_prompt: string;
+  source?: string;
+  asset_id?: string;
+  request?: string;
 };
 
 type Storyboard = { title: string; summary: string; aspect_ratio: string; scenes: Scene[] };
@@ -51,18 +55,21 @@ function VideoCard({ video }: { video: Video }) {
           {story.scenes.map((scene) => (
             <li
               key={scene.index}
-              className="flex gap-3 rounded-lg border border-border bg-surface-2 p-3 text-sm"
+              className="rounded-lg border border-border bg-surface-2 p-3 text-sm"
             >
-              <span className="font-mono text-xs text-accent">{scene.index}</span>
-              <div className="min-w-0">
-                <p className="font-medium">
-                  {scene.on_screen_text || scene.title}
-                  <span className="ml-2 text-xs text-muted">{scene.camera_movement}</span>
-                  <span className="ml-2 text-xs text-muted">{scene.duration_seconds}s</span>
-                </p>
-                <p className="text-xs text-muted">{scene.description}</p>
-                <p className="mt-1 font-mono text-[11px] text-muted/70">{scene.image_prompt}</p>
+              <div className="flex gap-3">
+                <span className="font-mono text-xs text-accent">{scene.index}</span>
+                <div className="min-w-0">
+                  <p className="font-medium">
+                    {scene.on_screen_text || scene.title}
+                    <span className="ml-2 text-xs text-muted">{scene.camera_movement}</span>
+                    <span className="ml-2 text-xs text-muted">{scene.duration_seconds}s</span>
+                  </p>
+                  <p className="text-xs text-muted">{scene.description}</p>
+                  <p className="mt-1 font-mono text-[11px] text-muted/70">{scene.image_prompt}</p>
+                </div>
               </div>
+              <SceneControls videoId={video.id} index={scene.index} scene={scene} />
             </li>
           ))}
         </ol>

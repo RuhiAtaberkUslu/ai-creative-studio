@@ -29,7 +29,7 @@ from app.models.job import AIJob
 from app.models.media import MediaFile
 from app.models.project import Tour
 from app.models.video import Video
-from app.providers import ImageProvider, get_image_provider
+from app.providers import ImageProvider, get_image_provider, get_video_provider
 from app.services import brand as brand_service
 from app.services.jobs import mark_failed, mark_running, mark_succeeded
 from app.services.media import save_upload
@@ -251,6 +251,19 @@ def _segment(image_path: Path, extra: str, duration: float, width: int, height: 
     ])
 
 
+def _segment_clip(clip_path: Path, extra: str, duration: float, width: int, height: int, out_path: Path) -> None:
+    ffmpeg = get_settings().ffmpeg_path
+    chain = f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},fps={FPS}"
+    if extra:
+        chain += "," + extra
+    chain += ",format=yuv420p"
+    _run([
+        ffmpeg, "-y", "-stream_loop", "-1", "-i", str(clip_path), "-t", f"{duration}", "-an",
+        "-vf", chain, "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast",
+        "-pix_fmt", "yuv420p", str(out_path),
+    ])
+
+
 def _xfade(segments: list[Path], durations: list[float], out_path: Path) -> None:
     ffmpeg = get_settings().ffmpeg_path
     if len(segments) == 1:
@@ -281,8 +294,6 @@ def render_motion(
         segments: list[Path] = []
         durations: list[float] = []
         for index, scene in enumerate(scenes):
-            image_path = work / f"img_{index}.png"
-            image_path.write_bytes(scene["image"])
             duration = float(scene["duration"])
             extras: list[str] = []
             if scene.get("map"):
@@ -292,7 +303,14 @@ def render_motion(
                 extras.append(text_filter)
             extra = ",".join(extras)
             segment = work / f"seg_{index}.mp4"
-            _segment(image_path, extra, duration, width, height, scene["zoom_in"], segment)
+            if scene.get("kind") == "clip":
+                clip_path = work / f"clip_{index}.mp4"
+                clip_path.write_bytes(scene["media"])
+                _segment_clip(clip_path, extra, duration, width, height, segment)
+            else:
+                image_path = work / f"img_{index}.png"
+                image_path.write_bytes(scene["media"])
+                _segment(image_path, extra, duration, width, height, scene.get("zoom_in", True), segment)
             segments.append(segment)
             durations.append(duration)
 
@@ -397,6 +415,8 @@ def run_motion_job(
             mark_running(db, job, f"Sahne {index + 1}/{total} üretiliyor", 10 + int(70 * index / total))
             db.commit()
             scene_type = scene.get("type", "info")
+            words = _words_for(scene.get("on_screen_text", ""))
+            duration = float(scene.get("duration_seconds", 4))
             if scene_type == "map":
                 dest = (tour.destination if tour else "") or ""
                 parts = [p.strip() for p in re.split(r"[/·]", dest) if p.strip()]
@@ -404,29 +424,55 @@ def run_motion_job(
                 to_label = parts[-1] if len(parts) > 1 else (parts[0] if parts else "Destinasyon")
                 map_png, p0, p1 = _map_image(from_label, to_label, width, height, accent)
                 scenes.append({
-                    "image": map_png, "words": _words_for(scene.get("on_screen_text", "")),
-                    "accent": accent, "duration": float(scene.get("duration_seconds", 4)),
-                    "zoom_in": True, "map": {"p0": p0, "p1": p1},
+                    "media": map_png, "kind": "image", "words": words, "accent": accent,
+                    "duration": duration, "zoom_in": True, "map": {"p0": p0, "p1": p1},
                 })
                 continue
-            image_bytes = None
-            if generate_scenes:
+
+            media_bytes = None  # bytes (klip) ya da PIL.Image (görsel)
+            kind = "image"
+            # 1) Atanmış arşiv varlığı (elle seçilmiş) — öncelikli
+            asset_id = scene.get("asset_id")
+            if asset_id:
+                media = db.get(MediaFile, uuid.UUID(asset_id))
+                if media is not None:
+                    data = active_storage.read(media.storage_key)
+                    if media.category == "video":
+                        kind, media_bytes = "clip", data
+                    else:
+                        media_bytes = _scrim(_cover(data, width, height))
+            # 2) AI video (OpenRouter) — yalnızca istendiyse ve yapılandırılmışsa
+            if media_bytes is None and scene.get("source") == "ai_video":
                 try:
-                    result = provider.generate(scene["image_prompt"], width=width, height=height)
-                    image_bytes = result.images[0] if result.images else None
-                except ProviderNotConfigured:
-                    image_bytes = None
-            if image_bytes is None:
-                image_bytes = hero or placeholder_hero(width, height)
-            base = _scrim(_cover(image_bytes, width, height))
-            buf = io.BytesIO()
-            base.save(buf, format="PNG")
+                    vprovider = get_video_provider()
+                    vres = vprovider.generate(
+                        scene.get("image_prompt") or scene.get("on_screen_text", ""),
+                        duration_seconds=int(duration), width=width, height=height,
+                    )
+                    if vres.videos:
+                        kind, media_bytes = "clip", vres.videos[0]
+                except Exception:  # noqa: BLE001 - sağlayıcı yok/erişilemez → görsele düş
+                    media_bytes = None
+            # 3) AI görsel (ComfyUI) ya da mevcut hero
+            if media_bytes is None:
+                image = None
+                if generate_scenes and scene.get("source") != "archive":
+                    try:
+                        result = provider.generate(scene.get("image_prompt", ""), width=width, height=height)
+                        image = result.images[0] if result.images else None
+                    except ProviderNotConfigured:
+                        image = None
+                if image is None:
+                    image = hero or placeholder_hero(width, height)
+                media_bytes = _scrim(_cover(image, width, height))
+
+            if kind == "image":
+                buffer = io.BytesIO()
+                media_bytes.save(buffer, format="PNG")
+                media_bytes = buffer.getvalue()
             scenes.append({
-                "image": buf.getvalue(),
-                "words": _words_for(scene.get("on_screen_text", "")),
-                "accent": accent,
-                "duration": float(scene.get("duration_seconds", 4)),
-                "zoom_in": index % 2 == 0,
+                "media": media_bytes, "kind": kind, "words": words, "accent": accent,
+                "duration": duration, "zoom_in": index % 2 == 0,
             })
 
         # Kapanış kartı
@@ -442,8 +488,8 @@ def run_motion_job(
                 if logo_media is not None:
                     logo_bytes = active_storage.read(logo_media.storage_key)
         scenes.append({
-            "image": _outro_image(logo_bytes, contact, width, height, accent),
-            "words": [], "accent": accent, "duration": 3.0, "zoom_in": True,
+            "media": _outro_image(logo_bytes, contact, width, height, accent),
+            "kind": "image", "words": [], "accent": accent, "duration": 3.0, "zoom_in": True,
         })
 
         mark_running(db, job, "Sahneler birleştiriliyor (FFmpeg)", 86)
