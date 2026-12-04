@@ -18,10 +18,10 @@ from app.models.template import Template
 # Ortak düzen (Erova poster bölgeleri). Renkler @palet anahtarlarıdır.
 _BASE_ELEMENTS: list[dict] = [
     {"type": "text", "key": "script_title", "x": 0.5, "y": 0.075, "size": 58, "color": "@text", "shadow": True, "font": "script"},
-    {"type": "text", "key": "title", "x": 0.5, "y": 0.135, "size": 104, "bold": True, "color": "@text", "shadow": True, "max_lines": 2, "font": "display"},
-    {"type": "block", "x": 0.41, "y": 0.212, "w": 0.18, "h": 0.006, "bg": "@primary"},
-    {"type": "band", "key": "subtitle", "x": 0.5, "y": 0.265, "size": 44, "bold": True, "bg": "@primary", "color": "@text"},
-    {"type": "chips", "key": "dates", "x": 0.5, "y": 0.345, "size": 32, "bg": "@primary", "color": "@text"},
+    {"type": "text", "key": "title", "x": 0.5, "y": 0.13, "size": 104, "bold": True, "color": "@text", "shadow": True, "max_lines": 2, "font": "display"},
+    {"type": "block", "x": 0.41, "y": 0.225, "w": 0.18, "h": 0.006, "bg": "@primary"},
+    {"type": "band", "key": "subtitle", "x": 0.5, "y": 0.275, "size": 44, "bold": True, "bg": "@primary", "color": "@text"},
+    {"type": "chips", "key": "dates", "x": 0.5, "y": 0.35, "size": 32, "bg": "@primary", "color": "@text"},
     {"type": "band", "key": "emphasis", "x": 0.5, "y": 0.43, "size": 34, "bold": True, "bg": "@primary", "color": "@text"},
     {"type": "price", "x": 0.5, "y": 0.575, "size": 52, "bg": "@primary", "color": "@text", "duration_key": "duration_label", "price_key": "price_label"},
     {"type": "logo", "x": 0.5, "y": 0.845, "h": 90},
@@ -87,7 +87,8 @@ def adapt_layout(layout: dict, width: int, height: int) -> dict:
         adapted["elements"] = elements
     elif height >= width * 1.5:
         # Story/Reels (9:16): içeriği üst %14 / alt %35 dışındaki güvenli banda sıkıştır.
-        top, bottom = 0.16, 0.62
+        # Başlığı tek satıra indir (dikey çakışmayı önle).
+        top, bottom = 0.18, 0.63
         for item in adapted.get("elements", []):
             y = item.get("y")
             if y is None:
@@ -96,6 +97,8 @@ def adapt_layout(layout: dict, width: int, height: int) -> dict:
             decorative = kind == "block" and float(item.get("h", 1)) < 0.05 and float(item.get("w", 1)) < 0.5
             if kind in {"text", "band", "chips", "price", "logo", "contact"} or decorative:
                 item["y"] = top + float(y) * (bottom - top)
+            if item.get("key") == "title":
+                item["max_lines"] = 1
 
     return adapted
 
