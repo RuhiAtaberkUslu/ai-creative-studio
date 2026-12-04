@@ -18,15 +18,15 @@ type Design = {
 function DesignCard({ design }: { design: Design }) {
   const size = design.format?.width ? `${design.format.width}×${design.format.height}` : "";
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-surface">
-      <a href={mediaContentUrl(design.media_file_id)} target="_blank" rel="noreferrer">
+    <div className="overflow-hidden rounded-xl border border-border bg-surface transition-colors hover:border-accent/60">
+      <Link href={`/designs/${design.id}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={mediaContentUrl(design.media_file_id)}
           alt="Tasarım"
           className="aspect-[4/5] w-full object-cover"
         />
-      </a>
+      </Link>
       <div className="flex items-center justify-between p-3 text-xs text-muted">
         <span>{design.kind}</span>
         <span>{size}</span>

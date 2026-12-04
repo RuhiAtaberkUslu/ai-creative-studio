@@ -35,6 +35,12 @@ DEFAULT_THEMES: list[dict] = [
     {"name": "Altın Zarif", "palette": {"primary": "#C9A227", "primary_dark": "#8D6E00", "text": "#FFFFFF", "background": "#14110A"}},
 ]
 
+MINIMAL_THEMES: list[dict] = [
+    {"name": "Sade Kırmızı", "palette": {"primary": "#D32F2F", "primary_dark": "#9E1B1B", "text": "#FFFFFF", "background": "#0F1218"}},
+    {"name": "Sade Lacivert", "palette": {"primary": "#1565C0", "primary_dark": "#0D47A1", "text": "#FFFFFF", "background": "#0B1220"}},
+    {"name": "Sade Antrasit", "palette": {"primary": "#455A64", "primary_dark": "#263238", "text": "#FFFFFF", "background": "#101418"}},
+]
+
 
 def build_layout(palette: dict) -> dict:
     return {
@@ -43,6 +49,29 @@ def build_layout(palette: dict) -> dict:
         "palette": palette,
         "hero_centering": [0.5, 0.42],
         "elements": _BASE_ELEMENTS,
+    }
+
+
+# Sade/minimal düzen: bantlar yok, metinler doğrudan fotoğraf üzerinde (gölgeli).
+_MINIMAL_ELEMENTS: list[dict] = [
+    {"type": "text", "key": "script_title", "x": 0.5, "y": 0.07, "size": 46, "color": "@text", "shadow": True},
+    {"type": "text", "key": "title", "x": 0.5, "y": 0.155, "size": 92, "bold": True, "color": "@text", "shadow": True},
+    {"type": "text", "key": "subtitle", "x": 0.5, "y": 0.245, "size": 40, "color": "@text", "shadow": True},
+    {"type": "chips", "key": "dates", "x": 0.5, "y": 0.335, "size": 32, "bg": "@primary", "color": "@text"},
+    {"type": "text", "key": "duration_label", "x": 0.5, "y": 0.63, "size": 34, "color": "@text", "shadow": True},
+    {"type": "text", "key": "price_label", "x": 0.5, "y": 0.70, "size": 76, "bold": True, "color": "@text", "shadow": True},
+    {"type": "logo", "x": 0.5, "y": 0.86, "h": 84},
+    {"type": "contact", "x": 0.5, "y": 0.945, "size": 34, "bg": "@primary_dark", "color": "@text", "phone_key": "phone", "whatsapp_key": "whatsapp"},
+]
+
+
+def build_minimal_layout(palette: dict) -> dict:
+    return {
+        "width": 1080,
+        "height": 1350,
+        "palette": palette,
+        "hero_centering": [0.5, 0.45],
+        "elements": _MINIMAL_ELEMENTS,
     }
 
 
@@ -63,8 +92,12 @@ def sample_data() -> dict:
 def ensure_default_templates(db: Session) -> int:
     """Varsayılan temaları (yoksa) oluşturur. Oluşturulan sayıyı döndürür."""
 
+    theme_defs = [(theme, build_layout) for theme in DEFAULT_THEMES] + [
+        (theme, build_minimal_layout) for theme in MINIMAL_THEMES
+    ]
+
     created = 0
-    for theme in DEFAULT_THEMES:
+    for theme, builder in theme_defs:
         exists = db.execute(
             select(Template.id).where(Template.name == theme["name"])
         ).first()
@@ -75,7 +108,7 @@ def ensure_default_templates(db: Session) -> int:
                 name=theme["name"],
                 category="instagram_post",
                 format={"width": 1080, "height": 1350},
-                layout=build_layout(theme["palette"]),
+                layout=builder(theme["palette"]),
             )
         )
         created += 1

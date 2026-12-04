@@ -1,0 +1,128 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { DesignDeleteButton } from "@/components/design-delete-button";
+import { StudioSidebar } from "@/components/studio-sidebar";
+import { ApiError, mediaContentUrl, serverGet } from "@/lib/api";
+
+type Design = {
+  id: string;
+  project_id: string;
+  template_id: string | null;
+  media_file_id: string;
+  kind: string;
+  format: { width?: number; height?: number };
+  layers: { data?: Record<string, unknown>; template?: string };
+  status: string;
+  created_at: string;
+};
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-4 border-b border-border py-2 text-sm last:border-0">
+      <span className="text-muted">{label}</span>
+      <span className="text-right">{value}</span>
+    </div>
+  );
+}
+
+async function DesignDetail({ id }: { id: string }) {
+  await connection();
+
+  let design: Design;
+  try {
+    design = await serverGet<Design>(`/api/v1/designs/${id}`);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) notFound();
+    return (
+      <p className="rounded-xl border border-border bg-surface p-5 text-sm text-danger">
+        Tasarım yüklenemedi. API çalışıyor mu?
+      </p>
+    );
+  }
+
+  const data = (design.layers?.data ?? {}) as Record<string, unknown>;
+  const size = design.format?.width
+    ? `${design.format.width}×${design.format.height}`
+    : "—";
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+      <div className="overflow-hidden rounded-xl border border-border bg-surface">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={mediaContentUrl(design.media_file_id)}
+          alt="Tasarım"
+          className="w-full"
+        />
+      </div>
+
+      <aside className="space-y-4">
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">
+            Bilgiler
+          </h2>
+          <Row label="Durum" value={design.status} />
+          <Row label="Boyut" value={size} />
+          <Row label="Şablon" value={design.layers?.template ?? "—"} />
+          <Row label="Tip" value={design.kind} />
+          <Row
+            label="Tarih"
+            value={new Date(design.created_at).toLocaleString("tr-TR")}
+          />
+        </div>
+
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">
+            Kullanılan içerik
+          </h2>
+          <div className="space-y-2 text-sm">
+            {Object.entries(data)
+              .filter(([, value]) => value && String(value).trim() !== "")
+              .map(([key, value]) => (
+                <div key={key}>
+                  <p className="text-xs text-muted">{key}</p>
+                  <p>{Array.isArray(value) ? value.join(", ") : String(value)}</p>
+                </div>
+              ))}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <a
+            href={mediaContentUrl(design.media_file_id)}
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-lg bg-accent px-3 py-2 text-sm font-medium text-accent-fg"
+          >
+            Tam boyut aç ↗
+          </a>
+          <Link
+            href={`/projects/${design.project_id}`}
+            className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-surface-2"
+          >
+            Projeye git
+          </Link>
+          <DesignDeleteButton designId={design.id} />
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+export default async function DesignPage(props: PageProps<"/designs/[id]">) {
+  const { id } = await props.params;
+  return (
+    <div className="flex min-h-screen">
+      <StudioSidebar active="/designs" />
+      <main className="flex-1 p-8">
+        <Suspense
+          fallback={<div className="h-96 animate-pulse rounded-xl bg-surface" />}
+        >
+          <DesignDetail id={id} />
+        </Suspense>
+      </main>
+    </div>
+  );
+}
