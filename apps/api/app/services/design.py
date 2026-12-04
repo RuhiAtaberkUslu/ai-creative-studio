@@ -166,6 +166,8 @@ def render_design(
         layers={
             "data": data,
             "template": template.name,
+            "palette": layout.get("palette", {}),
+            "hero_source": "image" if hero_bytes else "placeholder",
             "png_media_id": str(media.id),
             "svg_media_id": str(svg_media.id),
             "ora_media_id": str(ora_media.id),

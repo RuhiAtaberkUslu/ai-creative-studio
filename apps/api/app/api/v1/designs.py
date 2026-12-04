@@ -9,7 +9,9 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.schemas.design import DesignRead
+from app.schemas.qc import QcReport
 from app.services import design as design_service
+from app.services import qc as qc_service
 
 router = APIRouter(prefix="/designs", tags=["designs"])
 
@@ -31,6 +33,12 @@ def list_designs(
 @router.get("/{design_id}", response_model=DesignRead)
 def get_design(design_id: uuid.UUID, db: Session = Depends(get_db)) -> DesignRead:
     return DesignRead.model_validate(design_service.get_design_or_404(db, design_id))
+
+
+@router.get("/{design_id}/qc", response_model=QcReport)
+def design_qc(design_id: uuid.UUID, db: Session = Depends(get_db)) -> QcReport:
+    design = design_service.get_design_or_404(db, design_id)
+    return qc_service.evaluate_design(db, design)
 
 
 @router.delete("/{design_id}", status_code=204)

@@ -169,7 +169,15 @@ gösterir, tüm testler (38) geçer.
   - [x] API: `GET /templates/formats`; render/preview `format_id` kabul eder
   - [x] Web: Tasarım Stüdyosu'nda **çıktı boyutu** seçici (canlı önizleme + kaydet)
   - **Test (geçti):** 75 test; gerçek render: kare/story/landscape boyutları doğrulandı.
-- **2.6 Quality Control:** logo, renk, font, Türkçe karakter, tarih/fiyat, ölçü, okunabilirlik.
+- **2.6 Quality Control:** logo, renk, font, Türkçe karakter, tarih/fiyat, ölçü,
+  okunabilirlik. ✅ TAMAMLANDI
+  - [x] `services/qc.py`: 11 kontrol — hero kaynağı, logo, başlık, **fiyat doğruluğu
+        (tur verisiyle)**, **çıkış tarihleri sayısı**, destinasyon, iletişim, ölçü, palet,
+        Türkçe karakter (mojibake), metin taşması
+  - [x] API: `GET /designs/{id}/qc` (pass/warn/fail + revizyon önerileri)
+  - [x] Web: tasarım detayında **Kalite Kontrol** paneli
+  - **Test (geçti):** 78 test; gerçek tasarımda QC: 9 geçti, 2 uyarı (hero placeholder,
+        logo yok), 0 hata.
 - **Metin katmanı:** AI görselindeki yazı kullanılmaz; metin ayrı katman olarak basılır.
 
 **Test:** Aynı tur için post/story/ad üret; QC raporu; bozuk çıktı revizyon önerisi.

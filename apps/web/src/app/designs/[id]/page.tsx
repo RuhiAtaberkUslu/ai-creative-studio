@@ -23,6 +23,22 @@ type Design = {
   created_at: string;
 };
 
+type QcCheck = {
+  id: string;
+  label: string;
+  status: string;
+  detail: string;
+  suggestion: string | null;
+};
+
+type QcReport = {
+  status: string;
+  passed: number;
+  warned: number;
+  failed: number;
+  checks: QcCheck[];
+};
+
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-4 border-b border-border py-2 text-sm last:border-0">
@@ -45,6 +61,13 @@ async function DesignDetail({ id }: { id: string }) {
         Tasarım yüklenemedi. API çalışıyor mu?
       </p>
     );
+  }
+
+  let qc: QcReport | null = null;
+  try {
+    qc = await serverGet<QcReport>(`/api/v1/designs/${id}/qc`);
+  } catch {
+    qc = null;
   }
 
   const data = (design.layers?.data ?? {}) as Record<string, unknown>;
@@ -95,6 +118,55 @@ async function DesignDetail({ id }: { id: string }) {
               ))}
           </div>
         </div>
+
+        {qc ? (
+          <div className="rounded-xl border border-border bg-surface p-4">
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
+                Kalite Kontrol
+              </h2>
+              <span
+                className={
+                  qc.status === "ok"
+                    ? "text-xs text-success"
+                    : qc.status === "review"
+                      ? "text-xs text-warning"
+                      : "text-xs text-danger"
+                }
+              >
+                {qc.status === "ok"
+                  ? "Sorunsuz"
+                  : qc.status === "review"
+                    ? `${qc.warned} uyarı`
+                    : `${qc.failed} hata`}
+              </span>
+            </div>
+            <ul className="space-y-1.5 text-sm">
+              {qc.checks.map((check) => (
+                <li key={check.id} className="flex gap-2">
+                  <span
+                    className={
+                      check.status === "pass"
+                        ? "text-success"
+                        : check.status === "warn"
+                          ? "text-warning"
+                          : "text-danger"
+                    }
+                  >
+                    {check.status === "pass" ? "✓" : check.status === "warn" ? "!" : "✕"}
+                  </span>
+                  <div>
+                    <span>{check.label}</span>
+                    <span className="ml-1 text-xs text-muted">{check.detail}</span>
+                    {check.suggestion && check.status !== "pass" ? (
+                      <p className="text-xs text-muted">↳ {check.suggestion}</p>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
 
         <div className="flex flex-wrap items-center gap-3">
           <a
