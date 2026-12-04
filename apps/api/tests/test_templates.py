@@ -80,7 +80,8 @@ def test_render_layered_svg_has_named_layers() -> None:
     assert "layer-hero" in text
     assert "data-name=" in text
     assert "DOĞU EKSPRESİ" in text
-    assert "StudioSans" in text
+    assert "Oswald" in text
+    assert "@font-face" in text
 
 
 def test_render_design_creates_composed_media(session: Session, tmp_path) -> None:

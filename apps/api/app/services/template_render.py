@@ -15,6 +15,7 @@ import html
 import io
 import os
 import zipfile
+from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
 
@@ -37,7 +38,14 @@ def _resolve(color: str | None, palette: dict) -> str:
     return color
 
 
-_FONT_FILES = {
+_FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
+_ROLE_FILES = {
+    "body": _FONT_DIR / "Inter.ttf",
+    "display": _FONT_DIR / "Oswald.ttf",
+    "script": _FONT_DIR / "DancingScript.ttf",
+}
+_ROLE_FAMILY = {"body": "Inter", "display": "Oswald", "script": "Dancing Script"}
+_FALLBACK = {
     False: [
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         "/System/Library/Fonts/Supplemental/Arial.ttf",
@@ -49,10 +57,36 @@ _FONT_FILES = {
 }
 
 
-def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
-    for path in _FONT_FILES[bold]:
-        if os.path.exists(path):
-            return ImageFont.truetype(path, size)
+def _apply_weight(font: ImageFont.FreeTypeFont, bold: bool) -> ImageFont.FreeTypeFont:
+    try:
+        font.set_variation_by_name("Bold" if bold else "Regular")
+        return font
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        weight = 700 if bold else 400
+        values = [
+            weight
+            if str(axis.get("name", "")).lower() in ("weight", "wght")
+            else axis.get("default")
+            for axis in font.get_variation_axes()
+        ]
+        font.set_variation_by_axes(values)
+    except Exception:  # noqa: BLE001
+        pass
+    return font
+
+
+def _font(size: int, bold: bool = False, role: str = "body") -> ImageFont.FreeTypeFont:
+    path = _ROLE_FILES.get(role)
+    if path is not None and path.exists():
+        try:
+            return _apply_weight(ImageFont.truetype(str(path), size), bold)
+        except Exception:  # noqa: BLE001
+            pass
+    for fallback in _FALLBACK[bold]:
+        if os.path.exists(fallback):
+            return ImageFont.truetype(fallback, size)
     return ImageFont.load_default(size)
 
 
@@ -97,27 +131,27 @@ def _wrap_lines(draw: ImageDraw.ImageDraw, text: str, font, max_width: float) ->
 
 def _fit_text(
     draw: ImageDraw.ImageDraw, text: str, base_size: int, bold: bool, max_width: float,
-    max_lines: int = 3, min_size: int = 16,
+    max_lines: int = 3, min_size: int = 16, role: str = "body",
 ) -> tuple[list[str], int]:
     """Metni max_width'e sığdıracak punto ve satırları bulur (gerekirse küçültür)."""
     text = str(text)
     for size in range(int(base_size), min_size - 1, -2):
-        font = _font(size, bold)
+        font = _font(size, bold, role)
         lines = _wrap_lines(draw, text, font, max_width)
         if len(lines) <= max_lines and all(
             _bbox(draw, line, font)[2] <= max_width for line in lines
         ):
             return lines, size
-    font = _font(min_size, bold)
+    font = _font(min_size, bold, role)
     return _wrap_lines(draw, text, font, max_width), min_size
 
 
 def _fit_size(
     draw: ImageDraw.ImageDraw, text: str, base_size: int, bold: bool, max_width: float,
-    min_size: int = 16,
+    min_size: int = 16, role: str = "body",
 ) -> int:
     for size in range(int(base_size), min_size - 1, -2):
-        if _bbox(draw, str(text), _font(size, bold))[2] <= max_width:
+        if _bbox(draw, str(text), _font(size, bold, role))[2] <= max_width:
             return size
     return min_size
 
@@ -212,6 +246,7 @@ def render_post(
         color = _hex(_resolve(element.get("color", "@text"), palette))
         bg = _hex(_resolve(element.get("bg", "@primary"), palette))
         bold = bool(element.get("bold", False))
+        role = element.get("font", "body")
         cx = int(element.get("x", 0.5) * width)
         cy = int(element.get("y", 0.5) * height)
 
@@ -226,10 +261,10 @@ def render_post(
             if text:
                 max_w = width * float(element.get("max_width", 0.9))
                 lines, fsize = _fit_text(
-                    draw, text, size, bold, max_w, max_lines=int(element.get("max_lines", 3))
+                    draw, text, size, bold, max_w, max_lines=int(element.get("max_lines", 3)), role=role
                 )
                 _draw_lines(
-                    draw, cx, cy, lines, _font(fsize, bold), color, element.get("shadow", False)
+                    draw, cx, cy, lines, _font(fsize, bold, role), color, element.get("shadow", False)
                 )
 
         elif kind == "band":
@@ -238,8 +273,8 @@ def render_post(
                 pad_x = int(element.get("pad_x", 40) * scale)
                 pad_y = int(element.get("pad_y", 16) * scale)
                 max_w = width * float(element.get("max_width", 0.94))
-                size2 = _fit_size(draw, text, size, bold, max_w - pad_x * 2)
-                font = _font(size2, bold)
+                size2 = _fit_size(draw, text, size, bold, max_w - pad_x * 2, role=role)
+                font = _font(size2, bold, role)
                 box = _bbox(draw, text, font)
                 bw = box[2] - box[0] + pad_x * 2
                 bh = box[3] - box[1] + pad_y * 2
@@ -253,7 +288,7 @@ def render_post(
 
         elif kind == "chips":
             items = data.get(element["key"]) or []
-            font = _font(size, bold)
+            font = _font(size, bold, role)
             pad_x = int(element.get("pad_x", 22) * scale)
             pad_y = int(element.get("pad_y", 14) * scale)
             gap = int(element.get("gap", 16) * scale)
@@ -278,14 +313,14 @@ def render_post(
             pad_y = int(element.get("pad_y", 20) * scale)
             gap = int(30 * scale)
             max_w = width * float(element.get("max_width", 0.94))
-            font = _font(size, True)
-            price_font = _font(int(size * 1.15), True)
+            font = _font(size, True, role)
+            price_font = _font(int(size * 1.15), True, role)
             while size > 16:
                 if _bbox(draw, duration, font)[2] + _bbox(draw, price, price_font)[2] + pad_x * 2 + gap <= max_w:
                     break
                 size -= 2
-                font = _font(size, True)
-                price_font = _font(int(size * 1.15), True)
+                font = _font(size, True, role)
+                price_font = _font(int(size * 1.15), True, role)
             dw = _bbox(draw, duration, font)[2]
             pw = _bbox(draw, price, price_font)[2]
             bw = dw + pw + pad_x * 2 + gap
@@ -315,8 +350,8 @@ def render_post(
             bh = int(element.get("height", 96) * scale)
             right = (width // 2 - pad) if element.get("half") else (width - pad)
             text = f"Tel: {phone}     WhatsApp: {whatsapp}".strip()
-            size2 = _fit_size(draw, text, size, True, (right - pad) - int(40 * scale))
-            font = _font(size2, True)
+            size2 = _fit_size(draw, text, size, True, (right - pad) - int(40 * scale), role=role)
+            font = _font(size2, True, role)
             draw.rounded_rectangle(
                 [pad, cy - bh // 2, right, cy + bh // 2],
                 radius=int(24 * scale),
@@ -331,29 +366,28 @@ def render_post(
 
 # --- Katmanlı SVG (düzenlenebilir belge) ---
 
-_FONT_DATA_CACHE: dict[bool, str] = {}
+_ROLE_DATA_CACHE: dict[str, str] = {}
 
 
-def _font_data_uri(bold: bool) -> str | None:
-    if bold in _FONT_DATA_CACHE:
-        return _FONT_DATA_CACHE[bold]
-    for path in _FONT_FILES[bold]:
-        if os.path.exists(path):
-            with open(path, "rb") as handle:
-                uri = "data:font/ttf;base64," + base64.b64encode(handle.read()).decode()
-            _FONT_DATA_CACHE[bold] = uri
-            return uri
+def _role_data_uri(role: str) -> str | None:
+    if role in _ROLE_DATA_CACHE:
+        return _ROLE_DATA_CACHE[role]
+    path = _ROLE_FILES.get(role)
+    if path is not None and path.exists():
+        with open(path, "rb") as handle:
+            uri = "data:font/ttf;base64," + base64.b64encode(handle.read()).decode()
+        _ROLE_DATA_CACHE[role] = uri
+        return uri
     return None
 
 
 def _font_face_css() -> str:
     faces = []
-    for bold in (False, True):
-        uri = _font_data_uri(bold)
+    for role, family in _ROLE_FAMILY.items():
+        uri = _role_data_uri(role)
         if uri:
-            weight = "bold" if bold else "normal"
             faces.append(
-                f"@font-face{{font-family:'StudioSans';font-weight:{weight};"
+                f"@font-face{{font-family:'{family}';font-weight:100 900;font-style:normal;"
                 f"src:url({uri}) format('truetype');}}"
             )
     return "".join(faces)
@@ -371,19 +405,22 @@ def _tw(text: str, size: int) -> float:
     return len(str(text)) * size * 0.56
 
 
-def _svg_text(name: str, text: str, cx: float, cy: float, size: int, bold: bool, color: str) -> str:
+def _svg_text(
+    name: str, text: str, cx: float, cy: float, size: int, bold: bool, color: str,
+    family: str = "Inter",
+) -> str:
     weight = "bold" if bold else "normal"
     return (
         f'<g id="{name}" data-name="{_esc(name)}">'
         f'<text x="{cx:.1f}" y="{cy:.1f}" text-anchor="middle" dominant-baseline="central" '
-        f'font-family="StudioSans, DejaVu Sans, Arial, sans-serif" font-size="{size}" '
+        f'font-family="{family}, DejaVu Sans, Arial, sans-serif" font-size="{size}" '
         f'font-weight="{weight}" fill="{color}">{_esc(text)}</text></g>'
     )
 
 
 def _svg_boxed(
     name: str, text: str, cx: float, cy: float, size: int, bold: bool, color: str, bg: str,
-    pad_x: float, pad_y: float, radius: float,
+    pad_x: float, pad_y: float, radius: float, family: str = "Inter",
 ) -> str:
     w = _tw(text, size) + pad_x * 2
     h = size * 1.35 + pad_y * 2
@@ -393,7 +430,7 @@ def _svg_boxed(
         f'<rect x="{cx - w / 2:.1f}" y="{cy - h / 2:.1f}" width="{w:.1f}" height="{h:.1f}" '
         f'rx="{radius:.1f}" fill="{bg}"/>'
         f'<text x="{cx:.1f}" y="{cy:.1f}" text-anchor="middle" dominant-baseline="central" '
-        f'font-family="StudioSans, DejaVu Sans, Arial, sans-serif" font-size="{size}" '
+        f'font-family="{family}, DejaVu Sans, Arial, sans-serif" font-size="{size}" '
         f'font-weight="{weight}" fill="{color}">{_esc(text)}</text></g>'
     )
 
@@ -446,6 +483,8 @@ def render_layered_svg(
         kind = element.get("type")
         size = int(element.get("size", 40) * scale)
         bold = bool(element.get("bold", False))
+        role = element.get("font", "body")
+        family = _ROLE_FAMILY.get(role, "Inter")
         color = res(element.get("color", "@text"))
         bg = res(element.get("bg", "@primary"))
         cx = float(element.get("x", 0.5)) * width
@@ -466,13 +505,13 @@ def render_layered_svg(
             if text:
                 max_w = width * float(element.get("max_width", 0.9))
                 lines, fsize = _fit_text(
-                    _MEASURE, text, size, bold, max_w, max_lines=int(element.get("max_lines", 3))
+                    _MEASURE, text, size, bold, max_w, max_lines=int(element.get("max_lines", 3)), role=role
                 )
                 line_h = int(fsize * 1.12)
                 start = cy - (line_h * len(lines)) / 2 + line_h / 2
                 for li, line in enumerate(lines):
                     layers.append(
-                        _svg_text(f"Metin: {line[:24]}", line, cx, start + li * line_h, fsize, bold, color)
+                        _svg_text(f"Metin: {line[:24]}", line, cx, start + li * line_h, fsize, bold, color, family)
                     )
         elif kind == "band":
             text = str(data.get(element.get("key"), "") or "")
@@ -483,6 +522,7 @@ def render_layered_svg(
                         float(element.get("pad_x", 40)) * scale,
                         float(element.get("pad_y", 16)) * scale,
                         float(element.get("radius", 18)) * scale,
+                        family,
                     )
                 )
         elif kind == "chips":
@@ -492,7 +532,7 @@ def render_layered_svg(
                 layers.append(
                     _svg_boxed(
                         f"Tarih {position + 1}", str(item), cx + offset, cy, size, bold, color, bg,
-                        20 * scale, 12 * scale, 12 * scale,
+                        20 * scale, 12 * scale, 12 * scale, family,
                     )
                 )
         elif kind == "price":
@@ -503,7 +543,7 @@ def render_layered_svg(
                 layers.append(
                     _svg_boxed(
                         f"Fiyat: {price}", combined, cx, cy, int(size * 1.05), True, color, bg,
-                        40 * scale, 20 * scale, 18 * scale,
+                        40 * scale, 20 * scale, 18 * scale, family,
                     )
                 )
         elif kind == "logo" and logo_bytes:
@@ -534,7 +574,7 @@ def render_layered_svg(
                 f'height="{bh:.1f}" rx="{24 * scale:.1f}" fill="{bg}"/>'
                 f'<text x="{(pad + bar_right) / 2:.1f}" y="{cy:.1f}" text-anchor="middle" '
                 f'dominant-baseline="central" '
-                f'font-family="StudioSans, DejaVu Sans, Arial, sans-serif" font-size="{size}" '
+                f'font-family="{family}, DejaVu Sans, Arial, sans-serif" font-size="{size}" '
                 f'font-weight="bold" fill="{color}">{_esc(text)}</text></g>'
             )
 
