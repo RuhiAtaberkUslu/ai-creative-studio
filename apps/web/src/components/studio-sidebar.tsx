@@ -12,6 +12,7 @@ const GROUPS: Group[] = [
       { name: "Projeler & Turlar", href: "/projects" },
       { name: "Tasarım Stüdyosu", href: "/studio" },
       { name: "Tasarımlar", href: "/designs" },
+      { name: "Onaylar", href: "/approvals" },
       { name: "Campaign Creator", href: null },
     ],
   },

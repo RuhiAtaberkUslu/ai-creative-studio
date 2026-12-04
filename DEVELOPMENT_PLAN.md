@@ -224,6 +224,21 @@ fps, ses). Türkçe metin overlay testi.
 
 ---
 
+## ONAY AKIŞI (Approval) ✅ TAMAMLANDI
+
+Yayın kapısı: hiçbir tasarım onay olmadan yayımlanmaz.
+
+- [x] `services/approval.py`: onaya gönder (mevcut pending'i yeniden kullanır),
+      onayla/reddet (durum + `decided_at` + not), audit kaydı
+- [x] Konu durumu senkron: tasarım `review` → `approved`/`rejected`
+- [x] API: `POST /approvals`, `POST /approvals/{id}/approve|reject`,
+      `GET /approvals` (durum filtresi), `GET /approvals/{id}`
+- [x] Web: **Onaylar** sayfası (bekleyen + karara bağlananlar); tasarım detayında
+      "Onaya gönder" / "Onay bekliyor" / "Onaylandı ✓"
+- **Test (geçti):** 82 test; gerçek akış: gönder → onayla → tasarım `approved`.
+
+---
+
 ## CRAFT APPS ENTEGRASYONU
 
 ArtCraft Crafting Apps ekosisteminin (VectorCraft, PhotoCraft, DesignCraft, PdfCraft,

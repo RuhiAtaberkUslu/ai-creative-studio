@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { ApprovalSubmitButton } from "@/components/approval-submit-button";
 import { DesignDeleteButton } from "@/components/design-delete-button";
 import { StudioSidebar } from "@/components/studio-sidebar";
 import { ApiError, mediaContentUrl, serverGet } from "@/lib/api";
@@ -209,6 +210,17 @@ async function DesignDetail({ id }: { id: string }) {
           >
             Projeye git
           </Link>
+          {design.status === "draft" || design.status === "rejected" ? (
+            <ApprovalSubmitButton designId={design.id} />
+          ) : design.status === "review" ? (
+            <span className="rounded-lg border border-warning/50 px-3 py-2 text-sm text-warning">
+              Onay bekliyor
+            </span>
+          ) : design.status === "approved" ? (
+            <span className="rounded-lg border border-success/50 px-3 py-2 text-sm text-success">
+              Onaylandı ✓
+            </span>
+          ) : null}
           <DesignDeleteButton designId={design.id} />
         </div>
       </aside>

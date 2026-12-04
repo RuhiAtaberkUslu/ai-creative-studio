@@ -1,0 +1,141 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { ApprovalActions } from "@/components/approval-actions";
+import { StudioSidebar } from "@/components/studio-sidebar";
+import { serverGet } from "@/lib/api";
+
+type Approval = {
+  id: string;
+  subject_type: string;
+  subject_id: string;
+  status: string;
+  subject_label: string | null;
+  comment: string | null;
+  created_at: string;
+  decided_at: string | null;
+};
+
+const STATUS: Record<string, { label: string; className: string }> = {
+  pending: { label: "Bekliyor", className: "text-warning" },
+  approved: { label: "Onaylandı", className: "text-success" },
+  rejected: { label: "Reddedildi", className: "text-danger" },
+};
+
+function ApprovalCard({ approval }: { approval: Approval }) {
+  const status = STATUS[approval.status] ?? {
+    label: approval.status,
+    className: "text-muted",
+  };
+  const href =
+    approval.subject_type === "design" ? `/designs/${approval.subject_id}` : null;
+
+  return (
+    <div className="rounded-xl border border-border bg-surface p-4">
+      <div className="flex items-center justify-between">
+        <div className="min-w-0">
+          {href ? (
+            <Link href={href} className="truncate font-medium hover:underline">
+              {approval.subject_label ?? approval.subject_type}
+            </Link>
+          ) : (
+            <span className="truncate font-medium">
+              {approval.subject_label ?? approval.subject_type}
+            </span>
+          )}
+          <p className="text-xs text-muted">
+            {approval.subject_type} ·{" "}
+            {new Date(approval.created_at).toLocaleString("tr-TR")}
+          </p>
+        </div>
+        <span className={`text-sm ${status.className}`}>{status.label}</span>
+      </div>
+
+      {approval.status === "pending" ? (
+        <div className="mt-3">
+          <ApprovalActions approvalId={approval.id} />
+        </div>
+      ) : approval.comment ? (
+        <p className="mt-2 text-sm text-muted">Not: {approval.comment}</p>
+      ) : null}
+    </div>
+  );
+}
+
+async function ApprovalList() {
+  await connection();
+  let approvals: Approval[] = [];
+  try {
+    approvals = await serverGet<Approval[]>("/api/v1/approvals");
+  } catch {
+    return (
+      <p className="rounded-xl border border-border bg-surface p-5 text-sm text-danger">
+        Onaylar yüklenemedi. API çalışıyor mu?
+      </p>
+    );
+  }
+
+  if (approvals.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-muted">
+        Henüz onay kaydı yok. Bir tasarım detayından &quot;Onaya gönder&quot;.
+      </p>
+    );
+  }
+
+  const pending = approvals.filter((a) => a.status === "pending");
+  const decided = approvals.filter((a) => a.status !== "pending");
+
+  return (
+    <div className="space-y-6">
+      <section>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">
+          Bekleyen Onaylar ({pending.length})
+        </h2>
+        {pending.length === 0 ? (
+          <p className="text-sm text-muted">Bekleyen onay yok.</p>
+        ) : (
+          <div className="space-y-3">
+            {pending.map((a) => (
+              <ApprovalCard key={a.id} approval={a} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {decided.length > 0 ? (
+        <section>
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">
+            Karara Bağlananlar
+          </h2>
+          <div className="space-y-3">
+            {decided.map((a) => (
+              <ApprovalCard key={a.id} approval={a} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+export default function ApprovalsPage() {
+  return (
+    <div className="flex min-h-screen">
+      <StudioSidebar active="/approvals" />
+      <main className="flex-1 p-8">
+        <header className="mb-6">
+          <h1 className="text-2xl font-semibold">Onaylar</h1>
+          <p className="mt-1 text-sm text-muted">
+            Hiçbir tasarım onay olmadan yayımlanmaz. Onayla ya da revizyon için reddet.
+          </p>
+        </header>
+        <Suspense
+          fallback={<div className="h-40 animate-pulse rounded-xl bg-surface" />}
+        >
+          <ApprovalList />
+        </Suspense>
+      </main>
+    </div>
+  );
+}
