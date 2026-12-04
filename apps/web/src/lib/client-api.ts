@@ -52,3 +52,17 @@ export const api = {
     apiJson<T>(path, { method: "POST", body: form }),
   del: (path: string) => apiJson<void>(path, { method: "DELETE" }),
 };
+
+/** POST isteği yapıp yanıtı object URL'e çevirir (görsel önizleme için). */
+export async function postForObjectUrl(path: string, body: unknown): Promise<string> {
+  const res = await fetch(`${BASE}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res));
+  }
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
+}

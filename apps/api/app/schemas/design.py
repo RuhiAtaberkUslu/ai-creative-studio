@@ -36,6 +36,13 @@ class DesignRenderRequest(BaseModel):
     overrides: dict = Field(default_factory=dict)
 
 
+class DesignPreviewRequest(BaseModel):
+    project_id: uuid.UUID | None = None
+    tour_id: uuid.UUID | None = None
+    hero_media_id: uuid.UUID | None = None
+    overrides: dict = Field(default_factory=dict)
+
+
 class DesignRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

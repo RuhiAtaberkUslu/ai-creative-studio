@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getPublicApiBaseUrl, mediaContentUrl } from "@/lib/api";
-import { api } from "@/lib/client-api";
+import { api, postForObjectUrl } from "@/lib/client-api";
 
 type Template = {
   id: string;
@@ -20,21 +20,27 @@ type Tour = {
   price: string | null;
 };
 
+type MediaItem = { id: string; origin: string; mime_type: string | null };
+
+const EMPTY_OVERRIDES = { title: "", subtitle: "", emphasis: "", price_label: "" };
+
 export function StudioClient({ templates }: { templates: Template[] }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [tours, setTours] = useState<Tour[]>([]);
+  const [heroOptions, setHeroOptions] = useState<MediaItem[]>([]);
   const [projectId, setProjectId] = useState("");
   const [tourId, setTourId] = useState("");
+  const [heroMediaId, setHeroMediaId] = useState("");
   const [templateId, setTemplateId] = useState(templates[0]?.id ?? "");
-  const [overrides, setOverrides] = useState({
-    title: "",
-    subtitle: "",
-    emphasis: "",
-    price_label: "",
-  });
+  const [overrides, setOverrides] = useState(EMPTY_OVERRIDES);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [resultMediaId, setResultMediaId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const base = getPublicApiBaseUrl();
+  const input =
+    "rounded-lg border border-border bg-surface-2 px-2 py-1.5 text-sm outline-none focus:border-accent";
 
   useEffect(() => {
     api
@@ -56,10 +62,56 @@ export function StudioClient({ templates }: { templates: Template[] }) {
       .catch(() => {
         if (active) setTours([]);
       });
+    api
+      .get<{ items: MediaItem[] }>(
+        `/api/v1/media?project_id=${projectId}&category=image&limit=24`,
+      )
+      .then((res) => {
+        if (!active) return;
+        setHeroOptions(
+          res.items.filter(
+            (item) => item.origin === "ai_generated" || item.origin === "uploaded",
+          ),
+        );
+      })
+      .catch(() => {
+        if (active) setHeroOptions([]);
+      });
     return () => {
       active = false;
     };
   }, [projectId]);
+
+  // Canlı önizleme (debounce).
+  useEffect(() => {
+    if (!templateId) return;
+    let active = true;
+    const handle = setTimeout(() => {
+      postForObjectUrl(`/api/v1/templates/${templateId}/preview`, {
+        project_id: projectId || null,
+        tour_id: tourId || null,
+        hero_media_id: heroMediaId || null,
+        overrides: Object.fromEntries(
+          Object.entries(overrides).filter(([, value]) => value.trim() !== ""),
+        ),
+      })
+        .then((url) => {
+          if (!active) {
+            URL.revokeObjectURL(url);
+            return;
+          }
+          setPreviewUrl((old) => {
+            if (old) URL.revokeObjectURL(old);
+            return url;
+          });
+        })
+        .catch(() => undefined);
+    }, 450);
+    return () => {
+      active = false;
+      clearTimeout(handle);
+    };
+  }, [templateId, projectId, tourId, heroMediaId, overrides]);
 
   async function generate() {
     if (!projectId || !templateId) return;
@@ -72,6 +124,7 @@ export function StudioClient({ templates }: { templates: Template[] }) {
       const body: Record<string, unknown> = {
         template_id: templateId,
         tour_id: tourId || null,
+        hero_media_id: heroMediaId || null,
       };
       if (Object.keys(cleanOverrides).length > 0) body.overrides = cleanOverrides;
       const design = await api.post<{ media_file_id: string }>(
@@ -85,10 +138,6 @@ export function StudioClient({ templates }: { templates: Template[] }) {
       setBusy(false);
     }
   }
-
-  const input =
-    "rounded-lg border border-border bg-surface-2 px-2 py-1.5 text-sm outline-none focus:border-accent";
-  const base = getPublicApiBaseUrl();
 
   return (
     <div className="space-y-8">
@@ -130,10 +179,10 @@ export function StudioClient({ templates }: { templates: Template[] }) {
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_400px]">
         {/* Form */}
-        <section className="rounded-xl border border-border bg-surface p-5">
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted">
+        <section className="space-y-4 rounded-xl border border-border bg-surface p-5">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
             İçerik
           </h2>
           <div className="grid gap-3 md:grid-cols-2">
@@ -145,6 +194,8 @@ export function StudioClient({ templates }: { templates: Template[] }) {
                   setProjectId(e.target.value);
                   setTours([]);
                   setTourId("");
+                  setHeroOptions([]);
+                  setHeroMediaId("");
                 }}
                 className={`${input} w-full`}
               >
@@ -158,7 +209,9 @@ export function StudioClient({ templates }: { templates: Template[] }) {
             </label>
 
             <label className="text-sm md:col-span-2">
-              <span className="mb-1 block text-muted">Tur (gerçek bilgiler otomatik dolar)</span>
+              <span className="mb-1 block text-muted">
+                Tur (fiyat/tarih/telefon otomatik dolar)
+              </span>
               <select
                 value={tourId}
                 onChange={(e) => setTourId(e.target.value)}
@@ -188,7 +241,7 @@ export function StudioClient({ templates }: { templates: Template[] }) {
               <input
                 value={overrides.subtitle}
                 onChange={(e) => setOverrides({ ...overrides, subtitle: e.target.value })}
-                placeholder="Boş bırakılırsa tur adı"
+                placeholder="Boşsa tur adı"
                 className={`${input} w-full`}
               />
             </label>
@@ -202,60 +255,108 @@ export function StudioClient({ templates }: { templates: Template[] }) {
               />
             </label>
             <label className="text-sm">
-              <span className="mb-1 block text-muted">Fiyat (opsiyonel override)</span>
+              <span className="mb-1 block text-muted">Fiyat (override)</span>
               <input
                 value={overrides.price_label}
                 onChange={(e) => setOverrides({ ...overrides, price_label: e.target.value })}
-                placeholder="Örn. 7.750₺"
+                placeholder="Tur fiyatı otomatik"
                 className={`${input} w-full`}
               />
             </label>
           </div>
 
-          <div className="mt-4 flex items-center gap-3">
+          {/* Hero seçimi */}
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-sm text-muted">
+                Hero görsel (AI üretimi / yüklenen fotoğraf)
+              </span>
+              {heroMediaId ? (
+                <button
+                  type="button"
+                  onClick={() => setHeroMediaId("")}
+                  className="text-xs text-danger hover:underline"
+                >
+                  temizle
+                </button>
+              ) : null}
+            </div>
+            {!projectId ? (
+              <p className="text-xs text-muted">Önce proje seç.</p>
+            ) : heroOptions.length === 0 ? (
+              <p className="text-xs text-muted">
+                Bu projede henüz görsel yok. &quot;AI Görsel Üretimi&quot;nden üretip
+                burada seçebilirsin (yoksa geçici gradyan kullanılır).
+              </p>
+            ) : (
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+                {heroOptions.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setHeroMediaId(item.id)}
+                    className={`overflow-hidden rounded-lg border ${
+                      heroMediaId === item.id
+                        ? "border-accent ring-2 ring-accent/40"
+                        : "border-border"
+                    }`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={mediaContentUrl(item.id)}
+                      alt="hero"
+                      className="h-16 w-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3 pt-1">
             <button
               type="button"
               onClick={generate}
               disabled={busy || !projectId || !templateId}
               className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-fg disabled:opacity-50"
             >
-              {busy ? "Oluşturuluyor…" : "Tasarımı Oluştur"}
+              {busy ? "Kaydediliyor…" : "Tasarımı Oluştur ve Kaydet"}
             </button>
             {error ? <span className="text-sm text-danger">{error}</span> : null}
           </div>
-          <p className="mt-3 text-xs text-muted">
-            Not: Şu an hero fotoğraf yerine geçici bir gradyan kullanılıyor. AI hero
-            (ComfyUI) hazır olduğunda gerçek fotoğrafla üretilecek.
-          </p>
         </section>
 
-        {/* Önizleme */}
+        {/* Canlı önizleme */}
         <section className="rounded-xl border border-border bg-surface p-5">
           <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted">
-            Sonuç
+            Canlı Önizleme
           </h2>
+          {previewUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={previewUrl}
+              alt="Canlı önizleme"
+              className="w-full rounded-lg border border-border"
+            />
+          ) : (
+            <div className="flex aspect-[4/5] items-center justify-center rounded-lg border border-dashed border-border text-center text-sm text-muted">
+              Önizleme hazırlanıyor…
+            </div>
+          )}
+
           {resultMediaId ? (
-            <div className="space-y-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={mediaContentUrl(resultMediaId)}
-                alt="Üretilen tasarım"
-                className="w-full rounded-lg border border-border"
-              />
+            <div className="mt-4 rounded-lg border border-success/40 bg-surface-2 p-3 text-sm">
+              <p className="text-success">Tasarım kaydedildi ✓</p>
               <a
                 href={mediaContentUrl(resultMediaId)}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-block text-xs text-accent hover:underline"
+                className="mt-1 inline-block text-xs text-accent hover:underline"
               >
                 Tam boyut aç ↗
               </a>
             </div>
-          ) : (
-            <div className="flex aspect-[4/5] items-center justify-center rounded-lg border border-dashed border-border text-center text-sm text-muted">
-              Tema ve tur seçip &quot;Tasarımı Oluştur&quot; butonuna bas.
-            </div>
-          )}
+          ) : null}
         </section>
       </div>
     </div>

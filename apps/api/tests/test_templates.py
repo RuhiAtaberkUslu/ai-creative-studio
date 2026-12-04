@@ -92,6 +92,18 @@ def test_template_preview_png(client: TestClient) -> None:
     assert response.content[:8] == b"\x89PNG\r\n\x1a\n"
 
 
+def test_render_preview_endpoint(client: TestClient) -> None:
+    client.post("/api/v1/templates/seed")
+    template_id = client.get("/api/v1/templates").json()[0]["id"]
+    response = client.post(
+        f"/api/v1/templates/{template_id}/preview",
+        json={"overrides": {"title": "Test Başlık"}},
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/png"
+    assert response.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+
 def test_render_design_endpoint(client: TestClient) -> None:
     client.post("/api/v1/templates/seed")
     template_id = client.get("/api/v1/templates").json()[0]["id"]
