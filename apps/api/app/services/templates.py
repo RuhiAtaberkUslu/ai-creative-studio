@@ -17,14 +17,15 @@ from app.models.template import Template
 
 # Ortak düzen (Erova poster bölgeleri). Renkler @palet anahtarlarıdır.
 _BASE_ELEMENTS: list[dict] = [
-    {"type": "text", "key": "script_title", "x": 0.5, "y": 0.055, "size": 60, "color": "@text", "shadow": True, "font": "script"},
-    {"type": "text", "key": "title", "x": 0.5, "y": 0.12, "size": 104, "bold": True, "color": "@text", "shadow": True, "max_lines": 2, "font": "display"},
-    {"type": "band", "key": "subtitle", "x": 0.5, "y": 0.235, "size": 46, "bold": True, "bg": "@primary", "color": "@text"},
-    {"type": "chips", "key": "dates", "x": 0.5, "y": 0.335, "size": 34, "bg": "@primary", "color": "@text"},
-    {"type": "band", "key": "emphasis", "x": 0.5, "y": 0.435, "size": 36, "bold": True, "bg": "@primary", "color": "@text"},
+    {"type": "text", "key": "script_title", "x": 0.5, "y": 0.075, "size": 58, "color": "@text", "shadow": True, "font": "script"},
+    {"type": "text", "key": "title", "x": 0.5, "y": 0.135, "size": 104, "bold": True, "color": "@text", "shadow": True, "max_lines": 2, "font": "display"},
+    {"type": "block", "x": 0.41, "y": 0.212, "w": 0.18, "h": 0.006, "bg": "@primary"},
+    {"type": "band", "key": "subtitle", "x": 0.5, "y": 0.265, "size": 44, "bold": True, "bg": "@primary", "color": "@text"},
+    {"type": "chips", "key": "dates", "x": 0.5, "y": 0.345, "size": 32, "bg": "@primary", "color": "@text"},
+    {"type": "band", "key": "emphasis", "x": 0.5, "y": 0.43, "size": 34, "bold": True, "bg": "@primary", "color": "@text"},
     {"type": "price", "x": 0.5, "y": 0.575, "size": 52, "bg": "@primary", "color": "@text", "duration_key": "duration_label", "price_key": "price_label"},
-    {"type": "logo", "x": 0.5, "y": 0.86, "h": 90},
-    {"type": "contact", "x": 0.5, "y": 0.945, "size": 34, "bg": "@primary_dark", "color": "@text", "phone_key": "phone", "whatsapp_key": "whatsapp"},
+    {"type": "logo", "x": 0.5, "y": 0.845, "h": 90},
+    {"type": "contact", "x": 0.5, "y": 0.925, "size": 34, "bg": "@primary_dark", "color": "@text", "phone_key": "phone", "whatsapp_key": "whatsapp"},
 ]
 
 DEFAULT_THEMES: list[dict] = [
@@ -78,12 +79,23 @@ def adapt_layout(layout: dict, width: int, height: int) -> dict:
         ]
         for element in adapted.get("elements", []):
             item = copy.deepcopy(element)
-            if item.get("type") in {"text", "band", "chips", "price", "logo", "contact"}:
+            if item.get("type") in {"text", "band", "chips", "price", "logo", "contact", "block"}:
                 item["x"] = 0.25
             if item.get("type") == "contact":
                 item["half"] = True
             elements.append(item)
         adapted["elements"] = elements
+    elif height >= width * 1.5:
+        # Story/Reels (9:16): içeriği üst %14 / alt %35 dışındaki güvenli banda sıkıştır.
+        top, bottom = 0.16, 0.62
+        for item in adapted.get("elements", []):
+            y = item.get("y")
+            if y is None:
+                continue
+            kind = item.get("type")
+            decorative = kind == "block" and float(item.get("h", 1)) < 0.05 and float(item.get("w", 1)) < 0.5
+            if kind in {"text", "band", "chips", "price", "logo", "contact"} or decorative:
+                item["y"] = top + float(y) * (bottom - top)
 
     return adapted
 

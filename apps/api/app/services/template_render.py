@@ -171,13 +171,18 @@ def _gradient_overlay(canvas: Image.Image, rect: tuple[int, int, int, int]) -> I
     width, height = canvas.size
     gradient = Image.linear_gradient("L").resize((width, height))
     combined = ImageChops.lighter(
-        gradient.point(lambda v: max(0, 150 - v)),
-        gradient.point(lambda v: max(0, v - 120)),
+        gradient.point(lambda v: max(0, 175 - v)),
+        gradient.point(lambda v: max(0, v - 105)),
     )
     mask = Image.new("L", (width, height), 0)
     mask.paste(combined.crop(rect), rect[:2])
     dark = Image.new("RGB", (width, height), (8, 10, 16))
-    return Image.composite(dark, canvas, mask)
+    base = canvas.copy()
+    # Hafif genel karartma (metin okunabilirliği) + güçlü üst/alt degrade.
+    mild = Image.new("L", (width, height), 0)
+    mild.paste(Image.new("L", (rect[2] - rect[0], rect[3] - rect[1]), 45), rect[:2])
+    base = Image.composite(dark, base, mild)
+    return Image.composite(dark, base, mask)
 
 
 def _paste_cover(
