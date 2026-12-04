@@ -186,8 +186,16 @@ gösterir, tüm testler (38) geçer.
 
 ## PHASE 3 — CAMPAIGN & CATALOG
 
-- **3.1 One-Click Campaign Generator:** 16 adımlı akış (bkz. README §6)
-- **3.2 Reklam metinleri / slogan:** marka tonu ile
+- **3.1 One-Click Campaign Generator:** ✅ TAMAMLANDI
+  - [x] `services/oneclick` + Celery görevi: tek arka plan işiyle **brief → AI hero →
+        format başına tasarım (portrait/story/square) → caption**; `ai_jobs` ile
+        adım adım ilerleme (10% → 35% → 55-85% → 92% → 100)
+  - [x] API: `POST /projects/{id}/campaigns/{id}/one-click` (202 + job_id)
+  - [x] Web: kampanyada **"Tek Tıkla"** butonu (canlı ilerleme + sonuç)
+  - **Test (geçti):** birim (mock) + **gerçek uçtan uca**: Ollama brief + ComfyUI
+        hero + 3 tasarım + caption üretildi.
+- **3.2 Reklam metinleri / slogan:** ✅ (brief içinde) + **paylaşım metni (caption)**:
+  deterministik tur verisinden; fiyat/tarih/dahil-hariç garantili. TRY→₺.
 - **3.3 Sosyal medya üretimi:** post + story + reels kapağı
 - **3.4 Broşür ve katalog:** çok sayfalı, tablo, fiyat listesi
 - **3.5 PDF export:** **Türkçe font gömme** + glyph testleri

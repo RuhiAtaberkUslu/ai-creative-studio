@@ -82,6 +82,7 @@ function CampaignRow({
   projectId: string;
   campaign: Campaign;
 }) {
+  const router = useRouter();
   const [brief, setBrief] = useState<Brief | null>(null);
   const [open, setOpen] = useState(false);
   const [caption, setCaption] = useState<string | null>(null);
@@ -155,6 +156,37 @@ function CampaignRow({
     }
   }
 
+  async function oneClick() {
+    setBusy(true);
+    setError(null);
+    setProgress("Kuyruğa alındı");
+    try {
+      const { job_id } = await api.post<{ job_id: string }>(
+        `/api/v1/projects/${projectId}/campaigns/${campaign.id}/one-click`,
+        { formats: ["portrait", "story"], generate_hero: true },
+      );
+      await waitForJob(job_id, (job) =>
+        setProgress(`${job.stage ?? job.status} · ${job.progress}%`),
+      );
+      const [briefData, captionData] = await Promise.all([
+        api.get<Brief>(base),
+        api.get<{ caption: string }>(
+          `/api/v1/projects/${projectId}/campaigns/${campaign.id}/caption`,
+        ),
+      ]);
+      setBrief(briefData);
+      setOpen(true);
+      setCaption(captionData.caption);
+      setCaptionOpen(true);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Kampanya üretilemedi");
+    } finally {
+      setBusy(false);
+      setProgress(null);
+    }
+  }
+
   return (
     <li className="rounded-lg border border-border bg-surface-2 p-3">
       <div className="flex items-start justify-between gap-3">
@@ -166,6 +198,14 @@ function CampaignRow({
           </p>
         </div>
         <div className="flex shrink-0 gap-2 text-xs">
+          <button
+            type="button"
+            onClick={oneClick}
+            disabled={busy}
+            className="rounded-md bg-warning px-3 py-1.5 font-medium text-black disabled:opacity-50"
+          >
+            {busy ? "…" : "Tek Tıkla"}
+          </button>
           <button
             type="button"
             onClick={generate}

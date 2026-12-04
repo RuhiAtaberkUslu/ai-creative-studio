@@ -13,6 +13,7 @@ from app.models.project import Tour
 from app.schemas.design import DesignRead, DesignRenderRequest
 from app.schemas.image import ImageGenerateRequest
 from app.schemas.job import JobCreated
+from app.schemas.oneclick import OneClickRequest
 from app.schemas.project import (
     CampaignCreate,
     CampaignRead,
@@ -30,6 +31,7 @@ from app.services import brief as brief_service
 from app.services import caption as caption_service
 from app.services import design as design_service
 from app.services import imagegen as imagegen_service
+from app.services import oneclick as oneclick_service
 from app.services import project as project_service
 from app.services import templates as template_service
 from app.services import version as version_service
@@ -37,6 +39,7 @@ from app.storage import get_storage
 from app.storage.base import StorageBackend
 from app.tasks.brief import generate_brief_task
 from app.tasks.imagegen import generate_image_task
+from app.tasks.oneclick import run_campaign_task
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -240,6 +243,34 @@ def get_campaign_caption(
     campaign = project_service.get_campaign_or_404(db, project, campaign_id)
     tour = db.get(Tour, campaign.tour_id) if campaign.tour_id else None
     return {"caption": caption_service.build_caption(tour, campaign)}
+
+
+# --- Tek tıkla kampanya ---
+
+
+@router.post(
+    "/{project_id}/campaigns/{campaign_id}/one-click",
+    response_model=JobCreated,
+    status_code=202,
+)
+def one_click_campaign(
+    project_id: uuid.UUID,
+    campaign_id: uuid.UUID,
+    data: OneClickRequest,
+    db: Session = Depends(get_db),
+) -> JobCreated:
+    project = project_service.get_project_or_404(db, project_id)
+    campaign = project_service.get_campaign_or_404(db, project, campaign_id)
+    job = oneclick_service.create_one_click_job(
+        db,
+        project=project,
+        campaign=campaign,
+        template_id=data.template_id,
+        formats=data.formats,
+        generate_hero=data.generate_hero,
+    )
+    run_campaign_task.delay(str(job.id))
+    return JobCreated(job_id=job.id, status=job.status)
 
 
 # --- Görsel üretimi ---
