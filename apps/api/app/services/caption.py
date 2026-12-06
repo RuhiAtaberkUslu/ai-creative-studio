@@ -42,12 +42,25 @@ def _bullets(items: list) -> list[str]:
     return [f"▪️ {item}" for item in items if str(item).strip()]
 
 
+def _title_emoji(tour: Tour | None, campaign: Campaign) -> str:
+    haystack = " ".join(
+        str(x or "") for x in (
+            (tour.name if tour else ""), (tour.destination if tour else ""),
+            ((tour.transport or {}).get("train_segment") if tour and tour.transport else ""),
+            campaign.name,
+        )
+    ).lower()
+    if any(word in haystack for word in ("ekspres", "ekspresi", "tren", "train", "demiryolu")):
+        return "🚂"
+    return "🧳"
+
+
 def build_caption(tour: Tour | None, campaign: Campaign) -> str:
     lines: list[str] = []
 
     title = (tour.name if tour else campaign.name) or campaign.name
     duration = f" {tour.duration_days} GÜN" if tour and tour.duration_days else ""
-    lines.append(f"🚂 {title.upper()}{duration}")
+    lines.append(f"{_title_emoji(tour, campaign)} {title.upper()}{duration}")
 
     if tour and tour.destination:
         lines.append(f"📍 {tour.destination}")

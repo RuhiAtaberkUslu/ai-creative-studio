@@ -403,6 +403,8 @@ def segment_scene(
     sweep: tuple[bytes, float] | None = None,
     pre_extra: str = "",
     accent_hex: str = "0xE23A2E",
+    zoom_in: bool = True,
+    pan: str = "none",
 ) -> None:
     ffmpeg = get_settings().ffmpeg_path
     frames = max(1, int(duration * FPS))
@@ -416,10 +418,26 @@ def segment_scene(
         inputs += ["-i", str(base_path)]
         ease_bg = f"(1-pow(1-on/{frames},3))"
         zoom_amount = min(0.26, max(0.05, zoom_speed * frames))
+        zoom_expr = (
+            f"1+{zoom_amount:.4f}*{ease_bg}" if zoom_in
+            else f"1+{zoom_amount:.4f}*(1-{ease_bg})"
+        )
+        cx = "iw/2-(iw/zoom/2)"
+        cy = "ih/2-(ih/zoom/2)"
+        shift = f"(iw-iw/zoom)*0.10*(1-{ease_bg})"
+        x_expr, y_expr = cx, cy
+        if pan == "left":
+            x_expr = f"{cx}+{shift}"
+        elif pan == "right":
+            x_expr = f"{cx}-{shift}"
+        elif pan == "up":
+            y_expr = f"{cy}+{shift}"
+        elif pan == "down":
+            y_expr = f"{cy}-{shift}"
         base = (
             f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},"
-            f"zoompan=z='1+{zoom_amount:.4f}*{ease_bg}':d={frames}:"
-            f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={width}x{height}:fps={FPS}"
+            f"zoompan=z='{zoom_expr}':d={frames}:"
+            f"x='{x_expr}':y='{y_expr}':s={width}x{height}:fps={FPS}"
         )
 
     overlay_layers: list[dict] = list(layers or [])

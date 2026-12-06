@@ -34,8 +34,9 @@ amaçlarıyla listeler. Sağlayıcılar:
 
 ## T1 — Campaign Brief
 
-- **Konum:** `apps/api/app/services/brief.py` → `build_prompt()` (satır ~58)
-- **Çağrı:** `provider.generate(user, system=system, temperature=0.6)` (satır ~120)
+- **Konum:** `apps/api/app/services/brief.py` → `build_prompt()` (satır ~55)
+- **Çağrı:** `provider.generate(user, system=system, temperature=0.6, json_format=True)` (json_format=True → Ollama `format: "json"`)
+- **Facts:** Tur/kampanya verisi `app/services/facts.py::serialize_facts` ile **düz metin** olarak basılır (Python `repr` yok).
 - **Amaç:** Tur+kampanya verisinden yapılandırılmış kreatif brief üretir
   (3 konsept, ≥5 slogan, kısa/orta/uzun reklam metni, 8-12 hashtag).
 - **Kullanıldığı yerler:** Brief üretimi ve **Tek-Tıkla Kampanya** (`oneclick.py`).
@@ -69,7 +70,8 @@ Kurallar:
 ## T2 — Storyboard (video sahne planı)
 
 - **Konum:** `apps/api/app/services/storyboard.py` → `build_prompt()` (satır ~55)
-- **Çağrı:** `provider.generate(user, system=system, temperature=0.7)` (satır ~117)
+- **Çağrı:** `provider.generate(user, system=system, temperature=0.7, json_format=True)` (Ollama `format: "json"`)
+- **Facts:** `app/services/facts.py::serialize_facts` (düz metin).
 - **Amaç:** Turdan sahne sahne video planı çıkarır (hook/info/cta; 5-8 sahne),
   her sahne için ekran metni + fotoğrafik `image_prompt` üretir. Çıktı `Storyboard`
   şemasına valide edilir.
@@ -135,13 +137,17 @@ Kurallar:
 
 ## T4 — `/no_think` soneki
 
-- **Konum:** `apps/api/app/providers/text/ollama.py` → `generate()` (satır ~49-51)
+- **Konum:** `apps/api/app/providers/text/ollama.py` → `generate()`
 - **Amaç:** qwen3 gibi "thinking" modellerinde düşünme çıktısı ile nihai yanıtı
   ayırmak. `think=False` iken kullanıcı promptuna otomatik **` /no_think`** eklenir.
-  Ayrıca `num_predict` sınırı verilmezse model bitene kadar çalışır.
+- **Ek Ollama seçenekleri:** `num_ctx` (varsayılan 8192), `top_p` (0.9), `top_k` (40)
+  her çağrıya eklenir; yapılandırılmış çıktı için `format: "json"` (`json_format=True`).
+  `num_predict` sınırı verilmezse model bitene kadar çalışır.
 
 ```
 user_content = f"{prompt} /no_think"
+options = {"temperature": ..., "num_ctx": ..., "top_p": ..., "top_k": ...}
+if json_format: options["format"] = "json"
 ```
 
 ---
@@ -163,14 +169,20 @@ user_content = f"{prompt} /no_think"
 
 ## G2 — Hero promptu (Tek-Tıkla Kampanya)
 
-- **Konum:** `apps/api/app/services/oneclick.py` → `_hero_prompt(tour, campaign)` (satır ~81)
-- **Çağrı:** `provider.generate(_hero_prompt(...), width=1024, height=1024)` (satır ~147)
+- **Konum:** `apps/api/app/services/oneclick.py` → `_hero_prompt(tour, campaign)`
+- **Çağrı:** `provider.generate(_hero_prompt(...), width=1024, height=1024)`
 - **Amaç:** Kampanya için tek kahraman (hero) görsel üretir.
+- **Kural (Faz 0):** Türkçe özel adlar prompt'a **GİRMEZ** (SDXL/İngilizce).
+  Yalnızca ASCII destinasyon ipucu eklenir; yoksa jenerik İngilizce sahne.
 
+Jenerik sahne (ipucu yoksa):
 ```
-{name}, {where}, breathtaking cinematic travel photograph, golden hour light, wide landscape, highly detailed, professional tourism photography, no text, no watermark, no people close-up
+breathtaking cinematic travel photograph, golden hour light, wide landscape, highly detailed, professional tourism photography, no text, no watermark, no people close-up
 ```
-`{name}` = tur adı (yoksa kampanya adı), `{where}` = destinasyon (yoksa kampanya adı).
+ASCII destinasyon ipucu varsa (ör. "Kas"):
+```
+{hint}, {scene}
+```
 
 ---
 
@@ -208,8 +220,9 @@ worst quality, low quality, blurry, watermark, text, logo, signature, deformed, 
   üretir. Prompt, sahnenin storyboard `image_prompt`'udur (yoksa `on_screen_text`).
 - **Sağlayıcı:** `app/providers/video/openrouter.py` → `POST /api/v1/videos`
   (asenkron: job → `polling_url` → `unsigned_urls` indir).
-- **Not:** `OPENROUTER_API_KEY` yoksa sağlayıcı **devre dışıdır**; sahte video
-  üretilmez (görsele düşer).
+- **Not (Faz 0):** Video varsayılan **KAPALI** (`VIDEO_ENABLED=false`); Veo süre
+  uyumu doğrulanana kadar açılmaz. Kapalıysa sahte video üretilmez, görsele düşülür
+  ve durum **loglanır** (sessiz yutma yok).
 
 ```
 prompt = scene["image_prompt"] or scene["on_screen_text"]

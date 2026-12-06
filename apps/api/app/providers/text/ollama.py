@@ -20,12 +20,18 @@ class OllamaTextProvider(TextProvider):
         model: str,
         timeout: float = 300.0,
         think: bool = False,
+        num_ctx: int = 8192,
+        top_p: float = 0.9,
+        top_k: int = 40,
         client: httpx.Client | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.timeout = timeout
         self.think = think
+        self.num_ctx = num_ctx
+        self.top_p = top_p
+        self.top_k = top_k
         self._client = client
 
     def _client_ctx(self) -> contextlib.AbstractContextManager[httpx.Client]:
@@ -40,6 +46,7 @@ class OllamaTextProvider(TextProvider):
         system: str | None = None,
         temperature: float = 0.7,
         max_tokens: int | None = None,
+        json_format: bool = False,
     ) -> TextResult:
         if not self.model:
             raise ProviderNotConfigured("Ollama modeli tanımlı değil (OLLAMA_MODEL).")
@@ -55,7 +62,15 @@ class OllamaTextProvider(TextProvider):
             messages.append({"role": "system", "content": system})
         messages.append({"role": "user", "content": user_content})
 
-        options: dict = {"temperature": temperature}
+        options: dict = {
+            "temperature": temperature,
+            "num_ctx": self.num_ctx,
+            "top_p": self.top_p,
+            "top_k": self.top_k,
+        }
+        # Yapılandırılmış çıktı (JSON şeması) istenirse Ollama'ya format bildir.
+        if json_format:
+            options["format"] = "json"
         # Düşünme tokenları da bütçeden harcanır. Sınır verilmezse model
         # bitene kadar çalışır (doğru sonuç için önerilen). Sınır verilirse
         # düşünme için ek pay bırakılır.

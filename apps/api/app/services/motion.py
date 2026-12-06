@@ -12,6 +12,7 @@ Sahne tipleri:
 from __future__ import annotations
 
 import io
+import logging
 import subprocess
 import tempfile
 import uuid
@@ -48,6 +49,8 @@ FPS = 30
 FADE = 0.6
 ACCENT_DEFAULT = (226, 58, 46)
 TEXT_Y = 0.78
+
+logger = logging.getLogger(__name__)
 
 
 def _dimensions(aspect: str) -> tuple[int, int]:
@@ -344,6 +347,7 @@ def render_motion(
                 scene.get("zoom_speed", 0.0016), segment,
                 sweep=scene.get("sweep"), pre_extra=scene.get("pre_extra", ""),
                 accent_hex=scene.get("accent_hex", "0xE23A2E"),
+                zoom_in=scene.get("zoom_in", True), pan=scene.get("pan", "none"),
             )
             segments.append(segment)
             durations.append(duration)
@@ -419,9 +423,54 @@ def _variant_for(scene_type: str) -> str:
     )
 
 
+def _camera(movement: str) -> tuple[bool, str]:
+    """camera_movement → (zoom_in, pan). Varsayılan: merkez zoom-in."""
+    m = (movement or "").lower()
+    zoom_in = not any(k in m for k in ("pull", "zoom-out", "zoom out", "out"))
+    pan = "none"
+    if "left" in m:
+        pan = "left"
+    elif "right" in m:
+        pan = "right"
+    elif "up" in m:
+        pan = "up"
+    elif "down" in m:
+        pan = "down"
+    return zoom_in, pan
+
+
+def _archive_media(db: Session, project_id, keywords: list[str]) -> MediaFile | None:
+    """Etiketli proje medyasından sahne anahtarlarıyla eşleşen ilk varlığı bulur.
+
+    Etiketler henüz doldurulmadığından pratikte boş döner; fakat 'auto' kaynağı
+    arşivi okumaya bu yolla başlar (elle atama zaten öncelikli)."""
+    if not keywords:
+        return None
+    rows = db.execute(
+        select(MediaFile)
+        .where(MediaFile.project_id == project_id, MediaFile.category.in_(("image", "video")))
+        .order_by(MediaFile.created_at.desc()).limit(200)
+    ).scalars().all()
+    wanted = {k.strip().lower() for k in keywords if k and len(k.strip()) >= 3}
+    for media in rows:
+        tags = {(t or "").strip().lower() for t in (media.meta or {}).get("tags", [])}
+        if tags & wanted:
+            return media
+    return None
+
+
 def _dest_clean(tour) -> str:
     dest = (tour.destination if tour else "") or ""
     return dest.replace(" / ", " · ").replace("/", "·")
+
+
+def _keywords(text: str) -> list[str]:
+    words: list[str] = []
+    for tok in str(text).lower().replace("/", " ").replace("·", " ").replace("-", " ").split():
+        tok = tok.strip(".,!?:;()[]")
+        if len(tok) >= 4:
+            words.append(tok)
+    return words
 
 
 def _price_pill(tour) -> str:
@@ -526,6 +575,10 @@ def run_motion_job(
                 width=width, height=height, accent=accent, variant=variant, sweep=False,
             )
 
+            image_prompt = scene.get("image_prompt", "")
+            if scene.get("request"):
+                image_prompt = f"{scene['request']}. {image_prompt}".strip()
+
             media_bytes = None  # bytes (klip) ya da PIL.Image (görsel)
             kind = "image"
             # 1) Atanmış arşiv varlığı (elle seçilmiş) — öncelikli
@@ -538,24 +591,32 @@ def run_motion_job(
                         kind, media_bytes = "clip", data
                     else:
                         media_bytes = scrim_cover(data, width, height)
-            # 2) AI video (OpenRouter) — yalnızca istendiyse ve yapılandırılmışsa
+            # 1b) "auto"/belirtilmemiş → arşivden etiket eşleşmesiyle ara
+            if media_bytes is None and scene.get("source") in (None, "auto"):
+                media = _archive_media(db, video.project_id, _keywords(f"{dest_clean} {title}"))
+                if media is not None:
+                    data = active_storage.read(media.storage_key)
+                    if media.category == "video":
+                        kind, media_bytes = "clip", data
+                    else:
+                        media_bytes = scrim_cover(data, width, height)
+            # 2) AI video (bulut) — yalnızca açık/kapalı sağlayıcı yapılandırılmışsa
             if media_bytes is None and scene.get("source") == "ai_video":
                 try:
                     vprovider = get_video_provider()
                     vres = vprovider.generate(
-                        scene.get("image_prompt") or scene.get("on_screen_text", ""),
-                        duration_seconds=int(duration), width=width, height=height,
+                        image_prompt or title, duration_seconds=int(duration), width=width, height=height,
                     )
                     if vres.videos:
                         kind, media_bytes = "clip", vres.videos[0]
-                except Exception:  # noqa: BLE001 - sağlayıcı yok/erişilemez → görsele düş
-                    media_bytes = None
+                except Exception as exc:  # noqa: BLE001 - sağlayıcı yok/erişilemez → görsele düş
+                    logger.warning("ai_video üretilemedi, görsele düşülüyor: %s", exc)
             # 3) AI görsel (ComfyUI) ya da mevcut hero
             if media_bytes is None:
                 image = None
                 if generate_scenes and scene.get("source") != "archive":
                     try:
-                        result = provider.generate(scene.get("image_prompt", ""), width=width, height=height)
+                        result = provider.generate(image_prompt, width=width, height=height)
                         image = result.images[0] if result.images else None
                     except ProviderNotConfigured:
                         image = None
@@ -571,10 +632,12 @@ def run_motion_job(
             if scene_type == "info":
                 transition = ["dissolve", "smoothup", "hblur", "smoothdown"][index % 4]
             zoom_speed = {"hook": 0.0022, "info": 0.0013}.get(scene_type, 0.0016)
+            zoom_in, pan = _camera(scene.get("camera_movement", ""))
             scenes.append({
                 "media": media_bytes, "kind": kind, "duration": duration,
                 "layers": composed["layers"], "bar": composed["bar"], "sweep": composed["sweep"],
-                "zoom_speed": zoom_speed, "transition": transition, "accent_hex": accent_hex,
+                "zoom_speed": zoom_speed, "zoom_in": zoom_in, "pan": pan,
+                "transition": transition, "accent_hex": accent_hex,
             })
 
         # Kapanış kartı

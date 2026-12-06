@@ -52,6 +52,7 @@ class TextProvider(ABC):
         system: str | None = None,
         temperature: float = 0.7,
         max_tokens: int | None = None,
+        json_format: bool = False,
     ) -> TextResult:
         """Metin üretir. Yapılandırma yoksa ``ProviderNotConfigured`` fırlatır."""
 

@@ -68,7 +68,10 @@ def build_design_data(tour: Tour | None, overrides: dict | None = None) -> dict:
         data["title"] = (tour.name or "").upper()
         data["subtitle"] = tour.destination or ""
         if tour.duration_days:
-            data["duration_label"] = f"{tour.duration_days} GÜN 1 GECE".upper()
+            days = int(tour.duration_days)
+            nights = days - 1
+            label = f"{days} GÜN {nights} GECE" if nights > 0 else f"{days} GÜN"
+            data["duration_label"] = label.upper()
         if tour.price is not None:
             data["price_label"] = f"{_format_price(tour.price)}₺"
 

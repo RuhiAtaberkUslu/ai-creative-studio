@@ -42,6 +42,9 @@ def get_text_provider() -> TextProvider:
             base_url=settings.ollama_base_url,
             model=settings.ollama_model,
             timeout=settings.ollama_timeout_seconds,
+            num_ctx=settings.ollama_num_ctx,
+            top_p=settings.ollama_top_p,
+            top_k=settings.ollama_top_k,
         )
     return NoopTextProvider()
 
@@ -60,11 +63,11 @@ def get_image_provider() -> ImageProvider:
 @lru_cache
 def get_video_provider() -> VideoProvider:
     settings = get_settings()
-    if settings.video_provider == "openrouter" and settings.openrouter_api_key:
+    if settings.video_enabled and settings.video_provider == "openrouter" and settings.openrouter_api_key:
         return OpenRouterVideoProvider(
             base_url=settings.openrouter_base_url,
             api_key=settings.openrouter_api_key,
             model=settings.openrouter_video_model,
         )
-    # Anahtar yoksa/ kapalıysa: sahte video üretilmez.
+    # Kapalı / anahtar yoksa: sahte video üretilmez.
     return NoopVideoProvider()

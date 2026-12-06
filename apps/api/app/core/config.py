@@ -49,13 +49,17 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://host.docker.internal:11434"
     ollama_model: str = "qwen3:30b"
     ollama_timeout_seconds: int = 300
+    ollama_num_ctx: int = 8192
+    ollama_top_p: float = 0.9
+    ollama_top_k: int = 40
 
     # Yerel ComfyUI (görsel üretimi)
     comfyui_enabled: bool = True
     comfyui_base_url: str = "http://host.docker.internal:8188"
     comfyui_default_workflow: str = "realvis_xl_txt2img"
 
-    # Video sağlayıcısı (OpenRouter; anahtar yoksa devre dışı kalır)
+    # Video sağlayıcısı (bulut; varsayılan KAPALI — Veo süre uyumu doğrulanana kadar).
+    video_enabled: bool = False
     video_provider: str = "openrouter"
     video_provider_api_key: str = ""
 

@@ -78,14 +78,23 @@ def _default_template(db: Session, template_id: uuid.UUID | None) -> Template:
     return template
 
 
+def _ascii_hint(value: str) -> str:
+    text = str(value or "").strip()
+    if text and len(text) <= 40 and all(ord(ch) < 128 for ch in text):
+        return text
+    return ""
+
+
 def _hero_prompt(tour: Tour | None, campaign: Campaign) -> str:
-    where = (tour.destination if tour else "") or campaign.name
-    name = (tour.name if tour else campaign.name) or ""
-    return (
-        f"{name}, {where}, breathtaking cinematic travel photograph, golden hour light, "
-        "wide landscape, highly detailed, professional tourism photography, "
-        "no text, no watermark, no people close-up"
+    # Türkçe özel adlar görsel prompt'a GİRMEZ (SDXL/İngilizce). Yalnızca ASCII
+    # destinasyon ipucu eklenir; yoksa jenerik İngilizce sahne kullanılır.
+    hint = _ascii_hint(tour.destination if tour else "")
+    scene = (
+        "breathtaking cinematic travel photograph, golden hour light, wide landscape, "
+        "highly detailed, professional tourism photography, no text, no watermark, "
+        "no people close-up"
     )
+    return f"{hint}, {scene}" if hint else scene
 
 
 def run_one_click_job(

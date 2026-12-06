@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import re
 import uuid
-from typing import Any
 
 from pydantic import ValidationError as PydanticValidationError
 from sqlalchemy.orm import Session
@@ -22,37 +21,13 @@ from app.models.project import Campaign, Tour
 from app.providers import TextProvider, get_text_provider
 from app.schemas.brief import CampaignBrief
 from app.services.audit import record_audit
+from app.services.facts import serialize_facts
 from app.services.jobs import mark_failed, mark_running, mark_succeeded
 from app.services.version import record_version
 
 
 def _facts_block(tour: Tour | None, campaign: Campaign) -> str:
-    lines: list[str] = []
-
-    def add(label: str, value: Any) -> None:
-        if value not in (None, "", [], {}):
-            lines.append(f"- {label}: {value}")
-
-    add("Kampanya adı", campaign.name)
-    add("Kampanya amacı", campaign.objective)
-    if tour is not None:
-        add("Tur adı", tour.name)
-        add("Destinasyon", tour.destination)
-        add("Başlangıç tarihi", tour.start_date)
-        add("Bitiş tarihi", tour.end_date)
-        add("Süre (gün)", tour.duration_days)
-        if tour.price is not None:
-            add("Fiyat", f"{tour.price} {tour.currency or ''}".strip())
-        add("Dahil olan hizmetler", tour.inclusions)
-        add("Hariç olan hizmetler", tour.exclusions)
-        add("Konaklama", tour.accommodation)
-        add("Ulaşım", tour.transport)
-        add("Tur programı", tour.itinerary)
-        add("Hedef kitle (verilen)", tour.target_audience)
-        add("Rezervasyon bilgisi", tour.booking_info)
-        add("Kampanya amacı", tour.campaign_goal)
-
-    return "\n".join(lines) if lines else "- (ek bilgi yok)"
+    return serialize_facts(tour, campaign)
 
 
 def build_prompt(tour: Tour | None, campaign: Campaign) -> tuple[str, str]:
@@ -117,7 +92,7 @@ def generate_brief(
     provider: TextProvider, *, campaign: Campaign, tour: Tour | None
 ) -> CampaignBrief:
     system, user = build_prompt(tour, campaign)
-    result = provider.generate(user, system=system, temperature=0.6)
+    result = provider.generate(user, system=system, temperature=0.6, json_format=True)
     data = extract_json(result.text)
     try:
         return CampaignBrief.model_validate(data)

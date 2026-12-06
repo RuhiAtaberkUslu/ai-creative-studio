@@ -22,6 +22,7 @@ from app.schemas.brief import CampaignBrief
 from app.schemas.storyboard import Storyboard
 from app.services.audit import record_audit
 from app.services.brief import extract_json
+from app.services.facts import serialize_facts
 from app.services.jobs import mark_failed, mark_running, mark_succeeded
 
 # Her sahne görseli için tutarlı fotoğrafik stil (kod tarafında da zorlanır).
@@ -32,24 +33,7 @@ STYLE_SUFFIX = (
 
 
 def _facts(tour: Tour | None, campaign: Campaign | None, brief: CampaignBrief | None) -> str:
-    lines: list[str] = []
-    if tour:
-        lines.append(f"- Tur: {tour.name}")
-        if tour.destination:
-            lines.append(f"- Destinasyon: {tour.destination}")
-        if tour.duration_days:
-            lines.append(f"- Süre: {tour.duration_days} gün")
-        if tour.inclusions:
-            lines.append(f"- Dahil: {', '.join(map(str, tour.inclusions))}")
-    if campaign:
-        lines.append(f"- Kampanya: {campaign.name}")
-        if campaign.objective:
-            lines.append(f"- Amaç: {campaign.objective}")
-    if brief:
-        lines.append(f"- Ana mesaj: {brief.key_message}")
-        if brief.slogans:
-            lines.append(f"- Sloganlar: {'; '.join(brief.slogans[:3])}")
-    return "\n".join(lines) if lines else "- (ek bilgi yok)"
+    return serialize_facts(tour, campaign, brief)
 
 
 def build_prompt(
@@ -114,7 +98,7 @@ def generate_storyboard(
     brief: CampaignBrief | None,
 ) -> Storyboard:
     system, user = build_prompt(tour, campaign, brief)
-    result = provider.generate(user, system=system, temperature=0.7)
+    result = provider.generate(user, system=system, temperature=0.7, json_format=True)
     data = extract_json(result.text)
     try:
         story = Storyboard.model_validate(data)
