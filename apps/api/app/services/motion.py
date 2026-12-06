@@ -33,7 +33,14 @@ from app.providers import ImageProvider, get_image_provider, get_video_provider
 from app.services import brand as brand_service
 from app.services.jobs import mark_failed, mark_running, mark_succeeded
 from app.services.media import save_upload
-from app.services.motion_design import compose_scene_overlay, scrim_cover
+from app.services.motion_design import (
+    compose_map_layers,
+    compose_scene_layers,
+    logo_layer,
+    scrim_cover,
+    segment_scene,
+)
+from app.services.motion_design import _ffmpeg_error
 from app.services.template_render import _font, _wrap_lines, placeholder_hero
 from app.storage import get_storage
 from app.storage.base import StorageBackend
@@ -312,7 +319,7 @@ def _run(cmd: list[str]) -> None:
     result = subprocess.run(cmd, capture_output=True)
     if result.returncode != 0:
         raise AppError(
-            "FFmpeg hatası: " + result.stderr.decode("utf-8", "ignore")[-500:],
+            "FFmpeg hatası: " + _ffmpeg_error(result.stderr),
             status_code=500,
             code="ffmpeg_error",
         )
@@ -376,74 +383,10 @@ def _xfade(segments: list[Path], durations: list[float], transitions: list[str],
           "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", str(out_path)])
 
 
-def _segment_design(
-    base_path: Path,
-    overlay_path: Path | None,
-    bar: dict | None,
-    duration: float,
-    width: int,
-    height: int,
-    kind: str,
-    zoom_speed: float,
-    out_path: Path,
-    *,
-    pre_extra: str = "",
-    enter: float = 0.15,
-    accent_hex: str = "0xE23A2E",
-) -> None:
-    """Tek sahne: eased parallax/kırpma + film grade + poster metin katmanı + aksan çizgisi."""
-    ffmpeg = get_settings().ffmpeg_path
-    frames = max(1, int(duration * FPS))
-    grade = "eq=contrast=1.04:saturation=1.06,vignette=PI/5.5,noise=alls=4:allf=t+u"
-    inputs: list[str] = []
-    if kind == "clip":
-        inputs += ["-stream_loop", "-1", "-i", str(base_path)]
-        base = f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},fps={FPS}"
-    else:
-        inputs += ["-i", str(base_path)]
-        ease_bg = f"(1-pow(1-on/{frames},3))"
-        zoom_amount = min(0.26, max(0.05, zoom_speed * frames))
-        base = (
-            f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},"
-            f"zoompan=z='1+{zoom_amount:.4f}*{ease_bg}':d={frames}:"
-            f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={width}x{height}:fps={FPS}"
-        )
-    base_chain = f"{base},{grade}"
-    if pre_extra:
-        base_chain += "," + pre_extra
-
-    if overlay_path is not None:
-        inputs += ["-loop", "1", "-framerate", str(FPS), "-i", str(overlay_path)]
-        ease_txt = f"(1-pow(1-min(1,max(0,(t-{enter})/0.9)),3))"
-        parts = [
-            f"[0:v]{base_chain}[bg]",
-            f"[1:v]format=rgba,fade=t=in:st={enter}:d=0.5:alpha=1[ov]",
-            f"[bg][ov]overlay=x=0:y='44*(1-{ease_txt})':format=auto[v1]",
-        ]
-        last = "v1"
-        if bar:
-            ease_bar = f"min(1,max(0,(t-{enter + 0.3})/0.6))"
-            parts.append(
-                f"[v1]drawbox=x={bar['x']}:y={bar['y']}:w='{bar['w']}*{ease_bar}':h={bar['h']}:"
-                f"color={accent_hex}@1:t=fill:enable='gte(t,{enter + 0.3})'[vout]"
-            )
-            last = "vout"
-        chain = ";".join(parts)
-    else:
-        chain = f"[0:v]{base_chain}[vout]"
-        last = "vout"
-
-    _run([
-        ffmpeg, "-y", *inputs, "-filter_complex", chain, "-map", f"[{last}]",
-        "-t", f"{duration}", "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast",
-        "-pix_fmt", "yuv420p", str(out_path),
-    ])
-
-
 def render_motion(
     scenes: list[dict], width: int, height: int, *, music: bytes | None = None,
 ) -> bytes:
-    """scenes: {media: bytes, kind, duration, overlay?, bar?, zoom_speed, transition}"""
+    """scenes: {media, kind, duration, layers?, bar?, sweep?, zoom_speed, transition, pre_extra?}"""
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         segments: list[Path] = []
@@ -454,15 +397,11 @@ def render_motion(
             kind = scene.get("kind", "image")
             base_path = work / f"base_{index}.{'mp4' if kind == 'clip' else 'png'}"
             base_path.write_bytes(scene["media"])
-            overlay_path = None
-            if scene.get("overlay"):
-                overlay_path = work / f"ov_{index}.png"
-                overlay_path.write_bytes(scene["overlay"])
             segment = work / f"seg_{index}.mp4"
-            _segment_design(
-                base_path, overlay_path, scene.get("bar"), duration, width, height, kind,
+            segment_scene(
+                base_path, scene.get("layers"), scene.get("bar"), duration, width, height, kind,
                 scene.get("zoom_speed", 0.0016), segment,
-                pre_extra=scene.get("pre_extra", ""), enter=scene.get("enter", 0.15),
+                sweep=scene.get("sweep"), pre_extra=scene.get("pre_extra", ""),
                 accent_hex=scene.get("accent_hex", "0xE23A2E"),
             )
             segments.append(segment)
@@ -619,11 +558,14 @@ def run_motion_job(
         accent_hex = "0x%02X%02X%02X" % accent
 
         intro_title = tour.name.upper() if (tour and tour.name) else ""
-        scenes.append({
-            "media": _intro_image(logo_bytes, intro_title, brand_name, width, height, accent),
+        intro_scene = {
+            "media": _intro_image(None, intro_title, brand_name, width, height, accent),
             "kind": "image", "duration": 2.4,
             "zoom_speed": 0.0022, "transition": "fade", "accent_hex": accent_hex,
-        })
+        }
+        if logo_bytes:
+            intro_scene["layers"] = logo_layer(logo_bytes, width, height, int(height * 0.30))
+        scenes.append(intro_scene)
 
         for index, scene in enumerate(scene_specs):
             mark_running(db, job, f"Sahne {index + 1}/{total} üretiliyor", 10 + int(70 * index / total))
@@ -632,7 +574,7 @@ def run_motion_job(
             duration = float(scene.get("duration_seconds", 4))
             title = scene.get("on_screen_text") or scene.get("title") or ""
             variant = _variant_for(scene_type)
-            overlay_png, bar = compose_scene_overlay(
+            composed = compose_scene_layers(
                 kicker="Kaçırma" if scene_type == "hook" else "",
                 title=title,
                 accent_word=_accent_word(title),
@@ -646,15 +588,16 @@ def run_motion_job(
                 parts = [p.strip() for p in re.split(r"[/·]", dest) if p.strip()]
                 from_label = parts[0] if parts else "Başlangıç"
                 to_label = parts[-1] if len(parts) > 1 else (parts[0] if parts else "Destinasyon")
-                map_png, p0, p1 = _map_image(from_label, to_label, width, height, accent)
-                map_scene = {
-                    "media": map_png, "kind": "image", "duration": duration,
-                    "map": {"p0": p0, "p1": p1},
-                }
+                map_bg, route_layers, marker = compose_map_layers(
+                    from_label, to_label, duration, width, height, accent
+                )
+                map_scene = {"media": map_bg, "kind": "image", "duration": duration,
+                             "map": marker, "map_duration": duration}
                 scenes.append({
                     **map_scene, "pre_extra": _map_marker_filter(map_scene),
-                    "overlay": overlay_png, "bar": bar, "zoom_speed": 0.0016,
-                    "transition": "smoothleft", "accent_hex": accent_hex, "enter": 0.35,
+                    "layers": route_layers + composed["layers"], "bar": composed["bar"],
+                    "sweep": composed["sweep"], "zoom_speed": 0.0016,
+                    "transition": "circleopen", "accent_hex": accent_hex,
                 })
                 continue
 
@@ -699,12 +642,14 @@ def run_motion_job(
                 buffer = io.BytesIO()
                 media_bytes.save(buffer, format="PNG")
                 media_bytes = buffer.getvalue()
-            transition = {"cta": "fadeblack"}.get(scene_type, "slideleft")
+            transition = {"hook": "zoomin", "cta": "fadeblack"}.get(scene_type, "fade")
+            if scene_type == "info":
+                transition = ["dissolve", "smoothup", "hblur", "smoothdown"][index % 4]
             zoom_speed = {"hook": 0.0022, "info": 0.0013}.get(scene_type, 0.0016)
             scenes.append({
                 "media": media_bytes, "kind": kind, "duration": duration,
-                "overlay": overlay_png, "bar": bar, "zoom_speed": zoom_speed,
-                "transition": transition, "accent_hex": accent_hex,
+                "layers": composed["layers"], "bar": composed["bar"], "sweep": composed["sweep"],
+                "zoom_speed": zoom_speed, "transition": transition, "accent_hex": accent_hex,
             })
 
         # Kapanış kartı

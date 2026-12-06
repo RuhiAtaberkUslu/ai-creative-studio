@@ -14,7 +14,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from app.services.motion_design import compose_scene_overlay, render_reference_scene  # noqa: E402
+from app.services.motion_design import compose_scene_layers, render_reference_scene  # noqa: E402
 from app.services.motion_design import _run  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
 
@@ -42,14 +42,14 @@ def main() -> None:
         variant, scrim = "hero", (0.30, 1.0, 240)
     else:
         variant, scrim = "standard", (0.30, 1.0, 240)
-    overlay_png, bar = compose_scene_overlay(
+    composed = compose_scene_layers(
         width=width, height=height, accent=ACCENT, variant=variant, **REFERENCE
     )
     bg = open(bg_path, "rb").read()
     music = open(music_path, "rb").read() if music_path else None
     mp4 = render_reference_scene(
-        bg, overlay_png, bar, width, height, duration=duration, accent=ACCENT,
-        scrim=scrim, music=music,
+        bg, composed["layers"], composed["bar"], width, height, duration=duration, accent=ACCENT,
+        scrim=scrim, music=music, sweep=composed["sweep"],
     )
     open(out_path, "wb").write(mp4)
     # değerlendirme kareleri
