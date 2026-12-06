@@ -301,9 +301,10 @@ def compose_scene_layers(
 # --- Harita sahnesi katmanları ---
 
 def compose_map_layers(
-    from_label: str, to_label: str, duration: float, width: int, height: int, accent: tuple[int, int, int]
+    from_label: str, to_label: str, duration: float, width: int, height: int,
+    accent: tuple[int, int, int], animate: bool = True,
 ) -> tuple[bytes, list[dict], dict]:
-    """Harita arka planı + rota çizgisi (kademeli çiziliş) + uç noktalar; marker geometrisi."""
+    """Harita arka planı + (animasyonluysa) rota katmanları; marker geometrisi."""
     bg = Image.new("RGB", (width, height), (14, 23, 38))
     draw = ImageDraw.Draw(bg)
     for gx in range(0, width, max(1, int(width * 0.1))):
@@ -332,19 +333,22 @@ def compose_map_layers(
         draw.text((point[0] - (box[2] - box[0]) // 2, point[1] + radius + int(height * 0.012)), label,
                   font=label_font, fill=(230, 235, 245))
 
-    # Rota: birkaç segment katmanı (kademeli çiziliş) — az katman (bellek)
+    # Rota: animasyonluysa parça parça çizilir; değilse statik olarak arka plana çizilir.
     thickness = max(4, int(width * 0.006))
     layers: list[dict] = []
-    seg_len = 12
-    for i in range(0, len(points) - 1, seg_len):
-        end = min(i + seg_len, len(points) - 1)
-        seg = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-        sd = ImageDraw.Draw(seg)
-        # parçayı sürekli çiz (boşluk kalmasın)
-        for j in range(i, end):
-            sd.line([points[j], points[j + 1]], fill=accent, width=thickness)
-        enter = 0.3 + (i / len(points)) * (duration * 0.45)
-        _add(layers, _rise_layer(seg, enter=enter, rise=0, dur=0.3, ease="out"))
+    if not animate:
+        for j in range(len(points) - 1):
+            draw.line([points[j], points[j + 1]], fill=accent, width=thickness)
+    else:
+        seg_len = 12
+        for i in range(0, len(points) - 1, seg_len):
+            end = min(i + seg_len, len(points) - 1)
+            seg = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+            sd = ImageDraw.Draw(seg)
+            for j in range(i, end):
+                sd.line([points[j], points[j + 1]], fill=accent, width=thickness)
+            enter = 0.3 + (i / len(points)) * (duration * 0.45)
+            _add(layers, _rise_layer(seg, enter=enter, rise=0, dur=0.3, ease="out"))
 
     marker = {"p0": p0, "p1": p1}
     return _png(bg), layers, marker

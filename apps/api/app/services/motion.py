@@ -12,7 +12,6 @@ Sahne tipleri:
 from __future__ import annotations
 
 import io
-import re
 import subprocess
 import tempfile
 import uuid
@@ -34,7 +33,6 @@ from app.services import brand as brand_service
 from app.services.jobs import mark_failed, mark_running, mark_succeeded
 from app.services.media import save_upload
 from app.services.motion_design import (
-    compose_map_layers,
     compose_scene_layers,
     logo_layer,
     scrim_cover,
@@ -147,63 +145,6 @@ def _text_filter(words: list[str], width: int, height: int, accent: tuple[int, i
 
 
 _FONT_DISPLAY = str((Path(__file__).resolve().parent.parent / "assets" / "fonts" / "Oswald.ttf"))
-
-
-def _map_image(
-    from_label: str, to_label: str, width: int, height: int, accent: tuple[int, int, int]
-) -> tuple[bytes, tuple[int, int], tuple[int, int]]:
-    image = Image.new("RGB", (width, height), (14, 23, 38))
-    draw = ImageDraw.Draw(image)
-    for gx in range(0, width, max(1, int(width * 0.1))):
-        draw.line([(gx, 0), (gx, height)], fill=(22, 34, 54))
-    for gy in range(0, height, max(1, int(height * 0.08))):
-        draw.line([(0, gy), (width, gy)], fill=(22, 34, 54))
-    p0 = (int(width * 0.22), int(height * 0.66))
-    p1 = (int(width * 0.78), int(height * 0.34))
-    mid = (int(width * 0.5), int(height * 0.42))
-    points = [
-        (
-            (1 - i / 60) ** 2 * p0[0] + 2 * (1 - i / 60) * (i / 60) * mid[0] + (i / 60) ** 2 * p1[0],
-            (1 - i / 60) ** 2 * p0[1] + 2 * (1 - i / 60) * (i / 60) * mid[1] + (i / 60) ** 2 * p1[1],
-        )
-        for i in range(61)
-    ]
-    for i in range(0, len(points) - 1, 2):
-        draw.line([points[i], points[i + 1]], fill=accent, width=max(4, int(width * 0.006)))
-    radius = max(8, int(width * 0.014))
-    for point in (p0, p1):
-        draw.ellipse(
-            [point[0] - radius, point[1] - radius, point[0] + radius, point[1] + radius],
-            fill=(255, 255, 255),
-        )
-    font = _font(int(width * 0.045), True, "display")
-    for point, label in ((p0, from_label), (p1, to_label)):
-        box = draw.textbbox((0, 0), label, font=font)
-        draw.text(
-            (point[0] - (box[2] - box[0]) // 2, point[1] + radius + int(height * 0.012)),
-            label, font=font, fill=(230, 235, 245),
-        )
-    buffer = io.BytesIO()
-    image.save(buffer, format="PNG")
-    return buffer.getvalue(), p0, p1
-
-
-def _map_marker_filter(scene: dict) -> str:
-    p0 = scene["map"]["p0"]
-    p1 = scene["map"]["p1"]
-    duration = float(scene["duration"])
-    progress = f"min(1,max(0,t/{duration}))"
-    x = f"{p0[0]}+({p1[0]}-{p0[0]})*{progress}"
-    y = f"{p0[1]}+({p1[1]}-{p0[1]})*{progress}"
-    glow = (
-        f"drawbox=x='{x}-22':y='{y}-22':w=44:h=44:color=0xFFFFFF@0.28:t=fill:"
-        f"enable='lte(t,{duration})'"
-    )
-    dot = (
-        f"drawbox=x='{x}-9':y='{y}-9':w=18:h=18:color=0xFFFFFF@1:t=fill:"
-        f"enable='lte(t,{duration})'"
-    )
-    return ",".join([glow, dot])
 
 
 def _dark_card(width: int, height: int, accent: tuple[int, int, int]) -> Image.Image:
@@ -571,6 +512,8 @@ def run_motion_job(
             mark_running(db, job, f"Sahne {index + 1}/{total} üretiliyor", 10 + int(70 * index / total))
             db.commit()
             scene_type = scene.get("type", "info")
+            if scene_type == "map":
+                continue  # harita sekansı istenmiyor (kaldırıldı)
             duration = float(scene.get("duration_seconds", 4))
             title = scene.get("on_screen_text") or scene.get("title") or ""
             variant = _variant_for(scene_type)
@@ -580,26 +523,8 @@ def run_motion_job(
                 accent_word=_accent_word(title),
                 meta=dest_clean,
                 pill_text=price_pill if scene_type in ("hook", "cta") else "",
-                width=width, height=height, accent=accent, variant=variant,
+                width=width, height=height, accent=accent, variant=variant, sweep=False,
             )
-
-            if scene_type == "map":
-                dest = (tour.destination if tour else "") or ""
-                parts = [p.strip() for p in re.split(r"[/·]", dest) if p.strip()]
-                from_label = parts[0] if parts else "Başlangıç"
-                to_label = parts[-1] if len(parts) > 1 else (parts[0] if parts else "Destinasyon")
-                map_bg, route_layers, marker = compose_map_layers(
-                    from_label, to_label, duration, width, height, accent
-                )
-                map_scene = {"media": map_bg, "kind": "image", "duration": duration,
-                             "map": marker, "map_duration": duration}
-                scenes.append({
-                    **map_scene, "pre_extra": _map_marker_filter(map_scene),
-                    "layers": route_layers + composed["layers"], "bar": composed["bar"],
-                    "sweep": composed["sweep"], "zoom_speed": 0.0016,
-                    "transition": "circleopen", "accent_hex": accent_hex,
-                })
-                continue
 
             media_bytes = None  # bytes (klip) ya da PIL.Image (görsel)
             kind = "image"
