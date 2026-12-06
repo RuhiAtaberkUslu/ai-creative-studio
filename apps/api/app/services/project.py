@@ -21,6 +21,7 @@ from app.schemas.project import (
     TourUpdate,
 )
 from app.services.audit import record_audit
+from app.services.tenant import default_tenant_id
 from app.services.version import record_version
 
 
@@ -33,6 +34,7 @@ def _snapshot(model: type, entity) -> dict:
 
 def create_project(db: Session, data: ProjectCreate) -> Project:
     project = Project(
+        tenant_id=default_tenant_id(db),
         name=data.name,
         brand_id=data.brand_id,
         project_type=data.project_type,

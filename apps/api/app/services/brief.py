@@ -23,6 +23,7 @@ from app.schemas.brief import CampaignBrief
 from app.services.audit import record_audit
 from app.services.facts import serialize_facts
 from app.services.jobs import mark_failed, mark_running, mark_succeeded
+from app.services.tenant import default_tenant_id
 from app.services.version import record_version
 
 
@@ -111,6 +112,7 @@ def generate_brief(
 def create_brief_job(db: Session, campaign: Campaign) -> AIJob:
     settings = get_settings()
     job = AIJob(
+        tenant_id=default_tenant_id(db),
         provider=settings.text_provider,
         job_type="brief",
         status="queued",

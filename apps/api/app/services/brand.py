@@ -14,6 +14,7 @@ from app.models.enums import BrandAssetKind
 from app.schemas.brand import BrandCreate, BrandGuidelineUpdate, BrandUpdate
 from app.services.audit import record_audit
 from app.services.media import save_upload
+from app.services.tenant import default_tenant_id
 from app.storage.base import StorageBackend
 
 BRAND_ASSET_KINDS = {kind.value for kind in BrandAssetKind}
@@ -55,6 +56,7 @@ def _unique_slug(db: Session, base_slug: str) -> str:
 def create_brand(db: Session, data: BrandCreate) -> Brand:
     slug = _unique_slug(db, data.slug or slugify(data.name))
     brand = Brand(
+        tenant_id=default_tenant_id(db),
         name=data.name,
         slug=slug,
         is_active=data.is_active,

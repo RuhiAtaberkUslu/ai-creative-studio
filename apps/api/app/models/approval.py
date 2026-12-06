@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Integer, String, Text
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -15,6 +15,9 @@ from app.db.base import Base, TimestampMixin, UUIDMixin
 class Approval(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "approvals"
 
+    tenant_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("tenants.id", ondelete="SET NULL"), index=True
+    )
     # subject_type: design | video | campaign | export
     subject_type: Mapped[str] = mapped_column(String(32), nullable=False)
     subject_id: Mapped[uuid.UUID] = mapped_column(index=True, nullable=False)

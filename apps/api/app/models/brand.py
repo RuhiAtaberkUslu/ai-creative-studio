@@ -18,6 +18,9 @@ if TYPE_CHECKING:
 class Brand(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "brands"
 
+    tenant_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("tenants.id", ondelete="SET NULL"), index=True
+    )
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     slug: Mapped[str] = mapped_column(
         String(120), unique=True, index=True, nullable=False

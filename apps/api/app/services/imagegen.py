@@ -17,6 +17,7 @@ from app.providers import ImageProvider, get_image_provider
 from app.services.audit import record_audit
 from app.services.jobs import mark_failed, mark_running, mark_succeeded
 from app.services.media import save_upload
+from app.services.tenant import default_tenant_id, tenant_id_for_project
 from app.storage import get_storage
 from app.storage.base import StorageBackend
 
@@ -37,6 +38,7 @@ def create_image_job(
 ) -> AIJob:
     settings = get_settings()
     job = AIJob(
+        tenant_id=tenant_id_for_project(db, project_id) or default_tenant_id(db),
         provider="comfyui" if settings.comfyui_enabled else "disabled",
         job_type="image_gen",
         status="queued",

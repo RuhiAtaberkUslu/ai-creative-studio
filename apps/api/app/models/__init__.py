@@ -13,6 +13,7 @@ from app.models.job import AIJob, AIUsage
 from app.models.media import MediaFile
 from app.models.project import Campaign, Project, Tour
 from app.models.template import Template
+from app.models.tenant import Tenant
 from app.models.video import Video
 
 __all__ = [
@@ -30,6 +31,7 @@ __all__ = [
     "MediaFile",
     "Project",
     "Template",
+    "Tenant",
     "Tour",
     "Version",
     "Video",

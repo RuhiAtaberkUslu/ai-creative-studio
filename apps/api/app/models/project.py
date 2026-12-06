@@ -20,6 +20,9 @@ if TYPE_CHECKING:
 class Project(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "projects"
 
+    tenant_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("tenants.id", ondelete="SET NULL"), index=True
+    )
     brand_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("brands.id", ondelete="SET NULL"), index=True
     )

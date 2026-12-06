@@ -18,6 +18,9 @@ from app.db.base import Base, TimestampMixin, UUIDMixin
 class MediaFile(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "media_files"
 
+    tenant_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("tenants.id", ondelete="SET NULL"), index=True
+    )
     storage_key: Mapped[str] = mapped_column(String(500), nullable=False)
     # MediaOrigin: original | uploaded | ai_generated | export
     origin: Mapped[str] = mapped_column(String(32), index=True, nullable=False)

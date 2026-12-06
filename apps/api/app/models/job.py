@@ -16,6 +16,9 @@ from app.db.base import Base, TimestampMixin, UUIDMixin
 class AIJob(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "ai_jobs"
 
+    tenant_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("tenants.id", ondelete="SET NULL"), index=True
+    )
     project_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("projects.id", ondelete="SET NULL"), index=True
     )

@@ -26,6 +26,7 @@ from app.services.brief import generate_brief
 from app.services.design import render_design
 from app.services.jobs import mark_failed, mark_running, mark_succeeded
 from app.services.media import save_upload
+from app.services.tenant import default_tenant_id
 from app.services.templates import FORMATS
 from app.storage import get_storage
 from app.storage.base import StorageBackend
@@ -46,6 +47,7 @@ def create_one_click_job(
     if not clean:
         raise ValidationError("Geçerli bir çıktı formatı seçin.")
     job = AIJob(
+        tenant_id=project.tenant_id or default_tenant_id(db),
         provider=get_settings().text_provider,
         job_type="campaign_run",
         status="queued",

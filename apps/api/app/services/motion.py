@@ -32,6 +32,7 @@ from app.models.video import Video
 from app.providers import ImageProvider, get_image_provider, get_video_provider
 from app.services import brand as brand_service
 from app.services.jobs import mark_failed, mark_running, mark_succeeded
+from app.services.tenant import default_tenant_id, tenant_id_for_project
 from app.services.media import save_upload
 from app.services.motion_design import (
     compose_scene_layers,
@@ -377,6 +378,7 @@ def create_motion_job(
     db: Session, video: Video, generate_scenes: bool = False, music_media_id: uuid.UUID | None = None
 ) -> AIJob:
     job = AIJob(
+        tenant_id=tenant_id_for_project(db, video.project_id) or default_tenant_id(db),
         provider="ffmpeg", job_type="render", status="queued", progress=0, stage="Kuyruğa alındı",
         project_id=video.project_id,
         params={

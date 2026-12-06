@@ -24,6 +24,7 @@ from app.services.audit import record_audit
 from app.services.brief import extract_json
 from app.services.facts import serialize_facts
 from app.services.jobs import mark_failed, mark_running, mark_succeeded
+from app.services.tenant import default_tenant_id
 
 # Her sahne görseli için tutarlı fotoğrafik stil (kod tarafında da zorlanır).
 STYLE_SUFFIX = (
@@ -124,6 +125,7 @@ def create_storyboard_job(
 ) -> AIJob:
     settings = get_settings()
     job = AIJob(
+        tenant_id=project.tenant_id or default_tenant_id(db),
         provider=settings.text_provider,
         job_type="video_gen",
         status="queued",

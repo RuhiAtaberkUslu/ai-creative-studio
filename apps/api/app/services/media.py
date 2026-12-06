@@ -24,6 +24,7 @@ from app.core.config import get_settings
 from app.core.errors import ValidationError
 from app.models.enums import MediaCategory, MediaOrigin
 from app.models.media import MediaFile
+from app.services.tenant import default_tenant_id, tenant_id_for_project
 from app.storage.base import StorageBackend
 
 ALLOWED_IMAGE_MIME = {"image/jpeg", "image/png", "image/webp", "image/gif"}
@@ -169,7 +170,12 @@ def save_upload(
             storage.save(thumbnail_key, thumbnail)
             meta["thumbnail_key"] = thumbnail_key
 
+    tenant_id = tenant_id_for_project(db, project_id) if project_id else None
+    if tenant_id is None:
+        tenant_id = default_tenant_id(db)
+
     record = MediaFile(
+        tenant_id=tenant_id,
         storage_key=storage_key,
         origin=origin,
         category=category.value,

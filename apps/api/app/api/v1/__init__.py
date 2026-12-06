@@ -13,6 +13,7 @@ from app.api.v1 import (
     projects,
     providers,
     templates,
+    tenants,
     videos,
 )
 
@@ -28,3 +29,4 @@ api_router.include_router(videos.router)
 api_router.include_router(dashboard.router)
 api_router.include_router(providers.router)
 api_router.include_router(jobs.router)
+api_router.include_router(tenants.router)
