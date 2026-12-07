@@ -51,6 +51,11 @@ def _png(color: tuple[int, int, int]) -> bytes:
     return buf.getvalue()
 
 
+def test_vivid_first_orders_accent() -> None:
+    ordered = brand_extract._vivid_first(["#101010", "#D32F2F", "#FFFFFF", "#3F2D2F"])
+    assert ordered[0] == "#D32F2F"
+
+
 def test_analyze_references(session: Session, tmp_path: Path) -> None:
     brand = brand_service.create_brand(session, BrandCreate(name="Ref Brand"))
     storage = LocalStorage(tmp_path)

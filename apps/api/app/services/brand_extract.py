@@ -52,6 +52,23 @@ def _top_palette(all_colors: list[str], n: int = 6) -> list[str]:
     return [c for c, _ in sorted(counts.items(), key=lambda kv: kv[1], reverse=True)[:n]]
 
 
+def _vivid_score(hex_color: str) -> float:
+    try:
+        r = int(hex_color[1:3], 16)
+        g = int(hex_color[3:5], 16)
+        b = int(hex_color[5:7], 16)
+    except (ValueError, IndexError):
+        return 0.0
+    mx, mn = max(r, g, b), min(r, g, b)
+    saturation = 0.0 if mx == 0 else (mx - mn) / mx
+    return saturation * (mx / 255)
+
+
+def _vivid_first(colors: list[str]) -> list[str]:
+    """En canlı rengi başa alır (aksan rengi = palet[0])."""
+    return sorted(colors, key=_vivid_score, reverse=True)
+
+
 def _build_prompt(brand_name: str, observations: list[dict], palette: list[str]) -> tuple[str, str]:
     system = (
         "Sen bir marka stratejistisin. YALNIZCA verilen gözlemleri kullan; uydurma. "
@@ -122,15 +139,19 @@ def analyze_references(
     result = provider.generate(user, system=system, temperature=0.4, json_format=True)
     identity = extract_json(result.text)
 
-    # Uygula: rehber renkleri + ses profili (draft).
-    final_palette = identity.get("palette") or palette
+    # Uygula: rehber renkleri (aksan = en canlı renk başta) + ses profili (draft).
+    final_palette = _vivid_first(identity.get("palette") or palette)
     guideline = db.execute(
         select(BrandGuideline).where(BrandGuideline.brand_id == brand_id)
     ).scalars().first()
     if guideline is None:
         guideline = BrandGuideline(brand_id=brand_id)
         db.add(guideline)
-    guideline.colors = [{"hex": str(c)} for c in final_palette if c]
+    guideline.colors = [
+        {"name": f"Renk {i + 1}", "hex": str(c)}
+        for i, c in enumerate(final_palette)
+        if c
+    ]
     db.commit()
 
     memory.update_voice_profile(
