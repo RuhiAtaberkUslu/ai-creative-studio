@@ -48,7 +48,7 @@ ortam/kasada · sağlayıcı seçimi yöneticide · ücretli test yalnızca aç�
 ### Track 1 — İçerik üretimi derinleştirme
 | ID | İş | Boyut | Bağımlılık | Not |
 |---|---|---|---|---|
-| P6b | **Gerçek Reels videosu**: reel → storyboard → motion MP4 → onay | M | Agent P2, Motion | **KARAR: zengin mod — `generate_scenes=true`** (her sahne ayrı AI görsel; yavaş, acele yok). Başlanmadı. |
+| P6b | **Gerçek Reels videosu**: reel → storyboard → motion MP4 → onay | M | Agent P2, Motion | ✅ TAMAMLANDI — zengin mod (`generate_scenes=true`); gerçek MP4 (1080×1920) onaya gider |
 | P6c | Poster **cila**: Erova poster düzenini bire bir (rozet/şerit) | S–M | — | İsteğe bağlı |
 | P6d | **Çıktı yönetimi**: tasarım detayında "yeniden üret", versiyon | S | UI | |
 

@@ -16,10 +16,13 @@ from app.agent import tools as agent_tools
 from app.core.config import get_settings
 from app.models.agent import AgentRun
 from app.models.project import Project, Tour
+from app.models.video import Video
 from app.providers import text_provider_from_settings
+from app.services import calendar as calendar_service
+from app.services import motion as motion_service
+from app.services import storyboard as storyboard_service
 from app.services.approval import submit_for_approval
 from app.services.brand_memory import brand_context as build_brand_context
-from app.services import calendar as calendar_service
 from app.services.design import render_design
 from app.services.qc import evaluate_design
 from app.services.tenant import default_tenant_id, provider_settings_for_project, tenant_id_for_project
@@ -104,8 +107,36 @@ def plan_run(
     return run
 
 
-def execute_run(db: Session, run: AgentRun, *, storage=None) -> AgentRun:
-    """Planı icra eder (ACT): tasarım/caption üretir, onaya gönderir. Yayın yapmaz."""
+def _render_reel_video(
+    db: Session, project: Project, tour: Tour | None, *,
+    provider=None, generate_scenes: bool = True,
+) -> Video:
+    """Reel için storyboard + motion ile gerçek MP4 üretir (zengin mod)."""
+    sb_job = storyboard_service.create_storyboard_job(
+        db, project=project, campaign=None, tour=tour
+    )
+    storyboard_service.run_storyboard_job(db, sb_job.id, provider=provider)
+    db.refresh(sb_job)
+    video_id = (sb_job.result or {}).get("video_id")
+    if not video_id:
+        raise RuntimeError("Storyboard video üretmedi.")
+    video = db.get(Video, uuid.UUID(str(video_id)))
+    if video is None:
+        raise RuntimeError("Video kaydı bulunamadı.")
+    m_job = motion_service.create_motion_job(db, video, generate_scenes=generate_scenes)
+    motion_service.run_motion_job(db, m_job.id)
+    db.refresh(video)
+    return video
+
+
+def execute_run(
+    db: Session, run: AgentRun, *, storage=None, provider=None, generate_scenes=None,
+) -> AgentRun:
+    """Planı icra eder (ACT): tasarım/video/caption üretir, onaya gönderir. Yayın yapmaz."""
+    settings = get_settings()
+    generate_scenes = (
+        settings.agent_reel_generate_scenes if generate_scenes is None else generate_scenes
+    )
     storage = storage or get_storage()
     project = db.get(Project, run.project_id) if run.project_id else None
     if project is None:
@@ -125,7 +156,24 @@ def execute_run(db: Session, run: AgentRun, *, storage=None) -> AgentRun:
         tour = db.get(Tour, uuid.UUID(str(task["tour_id"]))) if task.get("tour_id") else None
         entry: dict = {"index": idx, "kind": kind}
         try:
-            if kind in agent_tools.DESIGN_KINDS:
+            if kind in agent_tools.REEL_KINDS:
+                video = _render_reel_video(
+                    db, project, tour,
+                    provider=provider or text_provider_from_settings(
+                        provider_settings_for_project(db, run.project_id)
+                    ),
+                    generate_scenes=generate_scenes,
+                )
+                approval = submit_for_approval(db, subject_type="video", subject_id=video.id)
+                entry.update({
+                    "kind": "reel", "video_id": str(video.id),
+                    "output_media_id": str(video.output_file_id), "approval_id": str(approval.id),
+                })
+                calendar_service.link_artifact(
+                    db, agent_run_id=run.id, task_index=idx, approval_id=approval.id,
+                    status="in_review", meta_extra={"video_id": str(video.id)},
+                )
+            elif kind in agent_tools.DESIGN_KINDS:
                 fmt_id = agent_tools.format_id_for(task.get("format"), kind)
                 design, media = render_design(
                     db, storage, template=template, project=project, tour=tour,
@@ -145,8 +193,6 @@ def execute_run(db: Session, run: AgentRun, *, storage=None) -> AgentRun:
                     "design_id": str(design.id), "media_id": str(media.id),
                     "approval_id": str(approval.id), "qc": report.status, "retries": retries,
                 })
-                if kind in agent_tools.REEL_KINDS:
-                    entry["cover"] = True  # 9:16 Reels kapağı (hareketli video ayrı adım)
                 calendar_service.link_design(
                     db, agent_run_id=run.id, task_index=idx,
                     design_id=design.id, approval_id=approval.id, status="in_review",

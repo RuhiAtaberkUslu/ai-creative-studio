@@ -142,9 +142,9 @@ turda agent bunu dikkate alır (öğrenme).
 
 **Parça 2 (TAMAMLANDI):**
 - `app/agent/tools.py` (araç kayıt defteri + `render_design`/`build_caption` sarmalayıcıları)
-- `orchestrator.execute_run` (ACT): tasarım/caption üretir, **onaya gönderir**;
-  `evaluate_design` (QC) + **1 sınırlı retry**; `reel` → **9:16 Reels kapağı**
-  (hareketli video ayrı adım)
+- `orchestrator.execute_run` (ACT): tasarım/video/caption üretir, **onaya gönderir**;
+  `evaluate_design` (QC) + **1 sınırlı retry**; `reel` → **gerçek MP4**
+  (storyboard + motion, zengin mod `generate_scenes=true`)
 - API `POST /agent/runs/{id}/execute` + Celery `execute_content_task`
 - Canlı doğrulandı: plan → icra → 2 tasarım onaya gitti, caption üretildi, reel atlandı
 

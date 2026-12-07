@@ -80,6 +80,7 @@ class Settings(BaseSettings):
     agent_max_items: int = 6          # plan başına en fazla görev
     agent_horizon_days: int = 7       # planlama ufku
     agent_weekly_enabled: bool = False  # haftalık otomatik dry-run planlama
+    agent_reel_generate_scenes: bool = True  # reel videosu: her sahne ayrı AI görsel (zengin, yavaş)
 
     # --- İçerik/marka varsayılanları (Track 0 kararları) ---
     default_phone: str = "0850 303 01 60"

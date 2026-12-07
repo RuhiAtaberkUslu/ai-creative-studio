@@ -66,8 +66,20 @@ def test_execute_skips_unsupported_kind(session: Session, tmp_path: Path) -> Non
     assert run.status == "done"  # hiç onay üretilmedi
 
 
-def test_execute_reel_produces_cover(session: Session, tmp_path: Path) -> None:
+def test_execute_reel_produces_video(session: Session, tmp_path: Path, monkeypatch) -> None:
+    from app.models.video import Video
+
     _, project, tour = _setup(session)
+
+    def fake_render(db, project, tour, *, provider=None, generate_scenes=True):  # noqa: ANN001
+        video = Video(project_id=project.id, title="Reel", aspect_ratio="9:16", status="ready")
+        db.add(video)
+        db.commit()
+        db.refresh(video)
+        return video
+
+    monkeypatch.setattr(orchestrator, "_render_reel_video", fake_render)
+
     run = _run_with_plan(
         session, project, [{"kind": "reel", "format": "9:16", "tour_id": str(tour.id)}]
     )
@@ -76,5 +88,6 @@ def test_execute_reel_produces_cover(session: Session, tmp_path: Path) -> None:
 
     execute_step = next(s for s in run.steps if s["step"] == "execute")
     result = execute_step["results"][0]
-    assert result.get("cover") is True
-    assert result.get("design_id") and result.get("approval_id")
+    assert result.get("video_id")
+    assert result.get("approval_id")
+    assert run.status == "waiting_approval"

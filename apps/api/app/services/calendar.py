@@ -54,6 +54,39 @@ def materialize_from_run(db: Session, run: AgentRun) -> list[CalendarItem]:
     return items
 
 
+def _find(db: Session, agent_run_id: uuid.UUID, task_index: int) -> CalendarItem | None:
+    return db.execute(
+        select(CalendarItem).where(
+            CalendarItem.agent_run_id == agent_run_id,
+            CalendarItem.task_index == task_index,
+        )
+    ).scalars().first()
+
+
+def link_artifact(
+    db: Session,
+    *,
+    agent_run_id: uuid.UUID,
+    task_index: int,
+    design_id: uuid.UUID | None = None,
+    approval_id: uuid.UUID | None = None,
+    status: str = "in_review",
+    meta_extra: dict | None = None,
+) -> CalendarItem | None:
+    item = _find(db, agent_run_id, task_index)
+    if item is not None:
+        if design_id is not None:
+            item.design_id = design_id
+        if approval_id is not None:
+            item.approval_id = approval_id
+        item.status = status
+        if meta_extra:
+            item.meta = {**(item.meta or {}), **meta_extra}
+        db.commit()
+        db.refresh(item)
+    return item
+
+
 def link_design(
     db: Session,
     *,
@@ -63,19 +96,10 @@ def link_design(
     approval_id: uuid.UUID,
     status: str = "in_review",
 ) -> CalendarItem | None:
-    item = db.execute(
-        select(CalendarItem).where(
-            CalendarItem.agent_run_id == agent_run_id,
-            CalendarItem.task_index == task_index,
-        )
-    ).scalars().first()
-    if item is not None:
-        item.design_id = design_id
-        item.approval_id = approval_id
-        item.status = status
-        db.commit()
-        db.refresh(item)
-    return item
+    return link_artifact(
+        db, agent_run_id=agent_run_id, task_index=task_index,
+        design_id=design_id, approval_id=approval_id, status=status,
+    )
 
 
 def list_items(

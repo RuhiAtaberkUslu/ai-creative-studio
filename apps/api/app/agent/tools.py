@@ -24,9 +24,9 @@ from app.storage.base import StorageBackend
 FORMAT_ID = {"4:5": "portrait", "1:1": "square", "9:16": "story", "16:9": "landscape"}
 
 # İcra edilebilen içerik tipleri
-DESIGN_KINDS = {"poster", "story", "ad", "reel"}
+DESIGN_KINDS = {"poster", "story", "ad"}
 CAPTION_KINDS = {"caption"}
-REEL_KINDS = {"reel"}  # 9:16 kapak üretir (hareketli video ayrı adım)
+REEL_KINDS = {"reel"}  # gerçek Reels videosu (storyboard + motion)
 
 
 TOOL_SPECS: list[dict] = [

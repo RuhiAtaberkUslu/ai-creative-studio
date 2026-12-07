@@ -211,7 +211,9 @@ export function AgentPanel() {
                   <li key={i}>
                     {r.kind as string}:{" "}
                     {r.approval_id
-                      ? `taslak hazır${r.cover ? " (Reels kapağı)" : ""} (QC: ${r.qc ?? "-"})`
+                      ? r.video_id
+                        ? "Reels videosu hazır (onayda)"
+                        : `taslak hazır (QC: ${r.qc ?? "-"})`
                       : r.caption
                         ? "metin hazır"
                         : r.skipped
