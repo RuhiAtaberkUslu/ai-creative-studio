@@ -8,7 +8,14 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.schemas.approval import ApprovalDecision, ApprovalRead, ApprovalSubmit
+from app.schemas.approval import (
+    ApprovalDecision,
+    ApprovalRead,
+    ApprovalSubmit,
+    ChangeRequest,
+    FailRequest,
+    ScheduleRequest,
+)
 from app.services import approval as approval_service
 
 router = APIRouter(prefix="/approvals", tags=["approvals"])
@@ -25,13 +32,14 @@ def _to_read(db: Session, approval) -> ApprovalRead:
 @router.get("", response_model=list[ApprovalRead])
 def list_approvals(
     status: str | None = Query(None),
+    state: str | None = Query(None),
     subject_type: str | None = Query(None),
     db: Session = Depends(get_db),
 ) -> list[ApprovalRead]:
     return [
         _to_read(db, approval)
         for approval in approval_service.list_approvals(
-            db, status=status, subject_type=subject_type
+            db, status=status, state=state, subject_type=subject_type
         )
     ]
 
@@ -78,4 +86,53 @@ def reject(
     approval = approval_service.decide(
         db, approval, approve=False, reviewer=decision.reviewer, comment=decision.comment
     )
+    return _to_read(db, approval)
+
+
+@router.post("/{approval_id}/request-changes", response_model=ApprovalRead)
+def request_changes(
+    approval_id: uuid.UUID,
+    data: ChangeRequest,
+    db: Session = Depends(get_db),
+) -> ApprovalRead:
+    approval = approval_service.get_or_404(db, approval_id)
+    approval = approval_service.request_changes(
+        db, approval, note=data.note, reviewer=data.reviewer
+    )
+    return _to_read(db, approval)
+
+
+@router.post("/{approval_id}/resubmit", response_model=ApprovalRead)
+def resubmit(approval_id: uuid.UUID, db: Session = Depends(get_db)) -> ApprovalRead:
+    approval = approval_service.get_or_404(db, approval_id)
+    approval = approval_service.resubmit(db, approval)
+    return _to_read(db, approval)
+
+
+@router.post("/{approval_id}/schedule", response_model=ApprovalRead)
+def schedule(
+    approval_id: uuid.UUID,
+    data: ScheduleRequest | None = None,
+    db: Session = Depends(get_db),
+) -> ApprovalRead:
+    approval = approval_service.get_or_404(db, approval_id)
+    approval = approval_service.schedule(
+        db, approval, scheduled_at=(data.scheduled_at if data else None)
+    )
+    return _to_read(db, approval)
+
+
+@router.post("/{approval_id}/publish", response_model=ApprovalRead)
+def publish(approval_id: uuid.UUID, db: Session = Depends(get_db)) -> ApprovalRead:
+    approval = approval_service.get_or_404(db, approval_id)
+    approval = approval_service.publish(db, approval)
+    return _to_read(db, approval)
+
+
+@router.post("/{approval_id}/fail", response_model=ApprovalRead)
+def fail(
+    approval_id: uuid.UUID, data: FailRequest, db: Session = Depends(get_db)
+) -> ApprovalRead:
+    approval = approval_service.get_or_404(db, approval_id)
+    approval = approval_service.fail(db, approval, error=data.error)
     return _to_read(db, approval)

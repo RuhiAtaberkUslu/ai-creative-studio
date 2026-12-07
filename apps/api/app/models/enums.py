@@ -106,6 +106,18 @@ class ApprovalStatus(str, Enum):
     REJECTED = "rejected"
 
 
+class ReviewState(str, Enum):
+    """İçerik yaşam döngüsü (onay akışı)."""
+
+    DRAFT = "draft"
+    IN_REVIEW = "in_review"
+    CHANGES_REQUESTED = "changes_requested"
+    APPROVED = "approved"
+    SCHEDULED = "scheduled"
+    PUBLISHED = "published"
+    FAILED = "failed"
+
+
 class ExportKind(str, Enum):
     PDF = "pdf"
     VIDEO = "video"

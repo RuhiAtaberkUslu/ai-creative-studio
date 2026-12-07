@@ -25,8 +25,16 @@ class Approval(UUIDMixin, TimestampMixin, Base):
     status: Mapped[str] = mapped_column(
         String(32), default="pending", index=True, nullable=False
     )
+    # ReviewState (yaşam döngüsü): in_review | changes_requested | approved | scheduled | published | failed
+    state: Mapped[str] = mapped_column(
+        String(32), default="in_review", index=True, nullable=False
+    )
     reviewer: Mapped[str | None] = mapped_column(String(120))
     comment: Mapped[str | None] = mapped_column(Text)
+    change_note: Mapped[str | None] = mapped_column(Text)
+    scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error: Mapped[str | None] = mapped_column(Text)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

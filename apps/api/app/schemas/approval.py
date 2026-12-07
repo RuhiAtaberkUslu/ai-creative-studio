@@ -18,6 +18,19 @@ class ApprovalDecision(BaseModel):
     comment: str | None = None
 
 
+class ChangeRequest(BaseModel):
+    note: str
+    reviewer: str | None = None
+
+
+class ScheduleRequest(BaseModel):
+    scheduled_at: datetime | None = None
+
+
+class FailRequest(BaseModel):
+    error: str
+
+
 class ApprovalRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -25,8 +38,13 @@ class ApprovalRead(BaseModel):
     subject_type: str
     subject_id: uuid.UUID
     status: str
+    state: str = "in_review"
     reviewer: str | None = None
     comment: str | None = None
+    change_note: str | None = None
+    scheduled_at: datetime | None = None
+    published_at: datetime | None = None
+    error: str | None = None
     decided_at: datetime | None = None
     created_at: datetime
     subject_label: str | None = None

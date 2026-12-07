@@ -10,21 +10,29 @@ type Approval = {
   subject_type: string;
   subject_id: string;
   status: string;
+  state: string;
   subject_label: string | null;
   comment: string | null;
+  change_note: string | null;
   created_at: string;
   decided_at: string | null;
 };
 
-const STATUS: Record<string, { label: string; className: string }> = {
-  pending: { label: "Bekliyor", className: "text-warning" },
+const STATE: Record<string, { label: string; className: string }> = {
+  draft: { label: "Taslak", className: "text-muted" },
+  in_review: { label: "Onayda", className: "text-warning" },
+  changes_requested: { label: "Revizyon", className: "text-danger" },
   approved: { label: "Onaylandı", className: "text-success" },
-  rejected: { label: "Reddedildi", className: "text-danger" },
+  scheduled: { label: "Zamanlandı", className: "text-accent" },
+  published: { label: "Yayınlandı", className: "text-success" },
+  failed: { label: "Hata", className: "text-danger" },
 };
 
+const OPEN_STATES = new Set(["in_review", "changes_requested"]);
+
 function ApprovalCard({ approval }: { approval: Approval }) {
-  const status = STATUS[approval.status] ?? {
-    label: approval.status,
+  const state = STATE[approval.state] ?? {
+    label: approval.state,
     className: "text-muted",
   };
   const href =
@@ -48,13 +56,17 @@ function ApprovalCard({ approval }: { approval: Approval }) {
             {new Date(approval.created_at).toLocaleString("tr-TR")}
           </p>
         </div>
-        <span className={`text-sm ${status.className}`}>{status.label}</span>
+        <span className={`text-sm ${state.className}`}>{state.label}</span>
       </div>
 
-      {approval.status === "pending" ? (
+      {OPEN_STATES.has(approval.state) ? (
         <div className="mt-3">
-          <ApprovalActions approvalId={approval.id} />
+          <ApprovalActions approvalId={approval.id} state={approval.state} />
         </div>
+      ) : null}
+
+      {approval.change_note ? (
+        <p className="mt-2 text-sm text-danger">Değişiklik notu: {approval.change_note}</p>
       ) : approval.comment ? (
         <p className="mt-2 text-sm text-muted">Not: {approval.comment}</p>
       ) : null}
@@ -83,17 +95,17 @@ async function ApprovalList() {
     );
   }
 
-  const pending = approvals.filter((a) => a.status === "pending");
-  const decided = approvals.filter((a) => a.status !== "pending");
+  const pending = approvals.filter((a) => OPEN_STATES.has(a.state));
+  const decided = approvals.filter((a) => !OPEN_STATES.has(a.state));
 
   return (
     <div className="space-y-6">
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">
-          Bekleyen Onaylar ({pending.length})
+          Bekleyen ({pending.length})
         </h2>
         {pending.length === 0 ? (
-          <p className="text-sm text-muted">Bekleyen onay yok.</p>
+          <p className="text-sm text-muted">Bekleyen yok.</p>
         ) : (
           <div className="space-y-3">
             {pending.map((a) => (
@@ -106,7 +118,7 @@ async function ApprovalList() {
       {decided.length > 0 ? (
         <section>
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">
-            Karara Bağlananlar
+            Sonuçlananlar
           </h2>
           <div className="space-y-3">
             {decided.map((a) => (
@@ -127,7 +139,7 @@ export default function ApprovalsPage() {
         <header className="mb-6">
           <h1 className="text-2xl font-semibold">Onaylar</h1>
           <p className="mt-1 text-sm text-muted">
-            Hiçbir tasarım onay olmadan yayımlanmaz. Onayla ya da revizyon için reddet.
+            Onayla, ya da düz bir cümleyle değişiklik iste. Onaylanmadan hiçbir içerik yayımlanmaz.
           </p>
         </header>
         <Suspense
