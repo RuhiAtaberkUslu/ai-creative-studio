@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { HealthPanel } from "@/components/health-panel";
-import { ProviderStatusCard } from "@/components/provider-status";
 import { StudioSidebar } from "@/components/studio-sidebar";
 import { mediaContentUrl, serverGet } from "@/lib/api";
 
@@ -175,14 +173,6 @@ async function DashboardData() {
             </div>
           )}
         </section>
-
-        <Suspense fallback={null}>
-          <HealthPanel />
-        </Suspense>
-
-        <Suspense fallback={null}>
-          <ProviderStatusCard />
-        </Suspense>
       </div>
     </div>
   );
@@ -195,16 +185,16 @@ export default function Home() {
       <main className="flex-1 p-8">
         <header className="mb-8 flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-semibold">Dashboard</h1>
+            <h1 className="text-2xl font-semibold">Panel</h1>
             <p className="mt-1 text-sm text-muted">
               Sistemin canlı durumu. Tüm veriler gerçek kayıtlardan gelir.
             </p>
           </div>
           <Link
-            href="/projects"
+            href="/content"
             className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-fg"
           >
-            + Hızlı Proje
+            İçerik Stüdyosu →
           </Link>
         </header>
 

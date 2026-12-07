@@ -4,20 +4,26 @@ type Item = { name: string; href: string | null };
 type Group = { label: string; items: Item[] };
 
 const GROUPS: Group[] = [
-  { label: "Kontrol", items: [{ name: "Dashboard", href: "/" }] },
-  { label: "Marka", items: [{ name: "Brand Intelligence", href: "/brands" }] },
+  { label: "Kontrol", items: [{ name: "Panel", href: "/" }] },
   {
-    label: "Üretim",
+    label: "İçerik",
     items: [
-      { name: "Projeler & Turlar", href: "/projects" },
-      { name: "Tasarım Stüdyosu", href: "/studio" },
-      { name: "Tasarımlar", href: "/designs" },
-      { name: "Videolar", href: "/videos" },
+      { name: "İçerik Stüdyosu", href: "/content" },
       { name: "Onaylar", href: "/approvals" },
-      { name: "Campaign Creator", href: null },
     ],
   },
+  { label: "Marka", items: [{ name: "Marka", href: "/brands" }] },
   { label: "Kitaplık", items: [{ name: "Medya", href: "/media" }] },
+  {
+    label: "Gelişmiş",
+    items: [
+      { name: "Projeler & Turlar", href: "/projects" },
+      { name: "Tasarımlar", href: "/designs" },
+      { name: "Videolar", href: "/videos" },
+      { name: "Tasarım Stüdyosu", href: "/studio" },
+      { name: "Yönetici", href: "/admin" },
+    ],
+  },
 ];
 
 export function StudioSidebar({ active }: { active: string }) {
@@ -72,7 +78,7 @@ export function StudioSidebar({ active }: { active: string }) {
       </nav>
 
       <div className="border-t border-border px-5 py-3 text-xs text-muted">
-        PHASE 2 — AI Design
+        İçerik operasyonu — onaysız yayın yok
       </div>
     </aside>
   );
