@@ -1,0 +1,21 @@
+{
+  "brand_slug": "erova-travel",
+  "voice": {
+    "language": "tr",
+    "tone": "Sade ve bilgilendirici",
+    "summary": "Instagram akışı ağırlıklı olarak yazılı afiş (logo + telefon şeridi). Caption'lar liste biçiminde; hashtag kullanılmıyor (yalnızca Reels/reklam). Fiyat ve tarih net verilir.",
+    "do_list": [
+      "Logo + telefon şeridi",
+      "Net fiyat ve tarih",
+      "Liste biçimli caption",
+      "CTA: AYRINTILI BİLGİ VE REZERVASYON"
+    ],
+    "dont_list": [],
+    "status": "approved"
+  },
+  "memory": [
+    { "kind": "like", "text": "Yazılı afiş düzeni (logo + telefon şeridi)" },
+    { "kind": "like", "text": "Liste biçimli caption; fiyat ve tarih net" },
+    { "kind": "insight", "text": "Çağrı: 'AYRINTILI BİLGİ VE REZERVASYON'" }
+  ]
+}

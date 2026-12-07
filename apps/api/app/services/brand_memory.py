@@ -29,11 +29,22 @@ def add_memory_item(
     meta: dict | None = None,
 ) -> BrandMemoryItem:
     kind = kind if kind in _MEMORY_KINDS else "insight"
+    clean = str(text).strip()
+    # Aynı marka + tür + metin zaten varsa tekrar ekleme (hafıza şişmesin).
+    duplicate = db.execute(
+        select(BrandMemoryItem).where(
+            BrandMemoryItem.brand_id == brand_id,
+            BrandMemoryItem.kind == kind,
+            BrandMemoryItem.text == clean,
+        )
+    ).scalars().first()
+    if duplicate is not None:
+        return duplicate
     item = BrandMemoryItem(
         tenant_id=tenant_id,
         brand_id=brand_id,
         kind=kind,
-        text=str(text).strip(),
+        text=clean,
         weight=weight,
         source=source,
         meta=meta or {},

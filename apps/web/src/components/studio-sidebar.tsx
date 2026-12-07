@@ -4,7 +4,7 @@ type Item = { name: string; href: string | null };
 type Group = { label: string; items: Item[] };
 
 const GROUPS: Group[] = [
-  { label: "Kontrol", items: [{ name: "Panel", href: "/" }] },
+  { label: "Kontrol", items: [{ name: "Panel", href: "/" }, { name: "Kurulum", href: "/setup" }] },
   {
     label: "İçerik",
     items: [

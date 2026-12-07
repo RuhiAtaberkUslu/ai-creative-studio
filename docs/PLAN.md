@@ -55,9 +55,9 @@ ortam/kasada · sağlayıcı seçimi yöneticide · ücretli test yalnızca aç�
 ### Track 2 — Kurulum & marka çıkarımı (P7)
 | ID | İş | Boyut | Bağımlılık | Not |
 |---|---|---|---|---|
-| P7a | **Kurulum sihirbazı** (düz dil: işletme, site, Instagram) | M | P1 | Prompt/model alanı yok |
+| P7a | **Kurulum sihirbazı** (düz dil: işletme, site, Instagram) | M | P1 | ✅ TAMAMLANDI (`/setup`) |
 | P7b | **Otomatik marka çıkarımı** (Instagram + site → ses profili taslağı) | L | P7a, P3 | Erişim kısıtlı; **yedek: Erova seed**; kişi adı yok |
-| P7c | **Erova seed** içe aktarma (marka hafızası yedeği) | S | P3 | `seed/` dosyası |
+| P7c | **Erova seed** içe aktarma (marka hafızası yedeği) | S | P3 | ✅ TAMAMLANDI (`POST /setup/seed`) |
 | P7d | Site tarama kapsamı + özet onayı (kabul/düzelt) | M | P7b | |
 
 ### Track 3 — Yayın (P8)
