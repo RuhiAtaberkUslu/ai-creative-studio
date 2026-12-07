@@ -29,10 +29,14 @@ from app.models.job import AIJob
 from app.models.media import MediaFile
 from app.models.project import Tour
 from app.models.video import Video
-from app.providers import ImageProvider, get_image_provider, get_video_provider
+from app.providers import ImageProvider, get_video_provider, image_provider_from_settings
 from app.services import brand as brand_service
 from app.services.jobs import mark_failed, mark_running, mark_succeeded
-from app.services.tenant import default_tenant_id, tenant_id_for_project
+from app.services.tenant import (
+    default_tenant_id,
+    provider_settings_for_project,
+    tenant_id_for_project,
+)
 from app.services.media import save_upload
 from app.services.motion_design import (
     compose_scene_layers,
@@ -512,7 +516,9 @@ def run_motion_job(
     width, height = _dimensions(video.aspect_ratio)
     active_storage = storage or get_storage()
     generate_scenes = bool(params.get("generate_scenes", False))
-    provider = provider or get_image_provider()
+    provider = provider or image_provider_from_settings(
+        provider_settings_for_project(db, video.project_id)
+    )
 
     from app.models.project import Project  # döngüyü önle
 

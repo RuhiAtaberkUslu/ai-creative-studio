@@ -67,6 +67,7 @@ class Settings(BaseSettings):
     openrouter_api_key: str = ""
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_video_model: str = "google/veo-3.1"
+    openrouter_text_model: str = "qwen/qwen3-30b-a3b"
 
     # --- Medya işleme ---
     ffmpeg_path: str = "ffmpeg"

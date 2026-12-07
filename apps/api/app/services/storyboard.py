@@ -17,14 +17,14 @@ from app.core.errors import AppError, NotFoundError
 from app.models.job import AIJob
 from app.models.project import Campaign, Project, Tour
 from app.models.video import Video
-from app.providers import TextProvider, get_text_provider
+from app.providers import TextProvider, text_provider_from_settings
 from app.schemas.brief import CampaignBrief
 from app.schemas.storyboard import Storyboard
 from app.services.audit import record_audit
 from app.services.brief import extract_json
 from app.services.facts import serialize_facts
 from app.services.jobs import mark_failed, mark_running, mark_succeeded
-from app.services.tenant import default_tenant_id
+from app.services.tenant import default_tenant_id, provider_settings_for_project
 
 # Her sahne görseli için tutarlı fotoğrafik stil (kod tarafında da zorlanır).
 STYLE_SUFFIX = (
@@ -171,7 +171,12 @@ def run_storyboard_job(
         mark_running(db, job, "Storyboard oluşturuluyor", 40)
         db.commit()
         story = generate_storyboard(
-            provider or get_text_provider(), tour=tour, campaign=campaign, brief=brief
+            provider or text_provider_from_settings(
+                provider_settings_for_project(db, project.id)
+            ),
+            tour=tour,
+            campaign=campaign,
+            brief=brief,
         )
         total_ms = sum(scene.duration_seconds for scene in story.scenes) * 1000
         video = Video(

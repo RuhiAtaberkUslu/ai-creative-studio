@@ -34,8 +34,10 @@ Migration (`d1f0a2b3c4d5`) mevcut tüm satırları varsayılan kiracıya bağlar
   (`app/services/tenant.py::default_tenant_id`).
 - Yeni **medya** ve **iş (job)** kayıtları projeden kiracı türetir; yoksa
   varsayılan kiracıya düşer.
-- Sağlayıcı fabrikaları (`get_text_provider` vb.) şimdilik global `.env`
-  ayarını kullanır; kiracı `provider_settings` entegrasyonu **P2**'de yapılır.
+- Sağlayıcı fabrikaları (`text_provider_from_settings` / `image_provider_from_settings`)
+  kiracının `provider_settings` alanına göre seçim yapar; iş çalıştırıcıları
+  (`brief`, `storyboard`, `oneclick`, `motion`, `imagegen`) kiracı ayarını okur.
+  Seçim **yönetici** düzeyindedir; uç kullanıcıya gösterilmez. (P2)
 
 ## API
 

@@ -18,12 +18,12 @@ from app.core.config import get_settings
 from app.core.errors import AppError, NotFoundError
 from app.models.job import AIJob
 from app.models.project import Campaign, Tour
-from app.providers import TextProvider, get_text_provider
+from app.providers import TextProvider, text_provider_from_settings
 from app.schemas.brief import CampaignBrief
 from app.services.audit import record_audit
 from app.services.facts import serialize_facts
 from app.services.jobs import mark_failed, mark_running, mark_succeeded
-from app.services.tenant import default_tenant_id
+from app.services.tenant import default_tenant_id, provider_settings_for_project
 from app.services.version import record_version
 
 
@@ -155,7 +155,9 @@ def run_brief_job(
         _mark_running(db, job, "Brief oluşturuluyor", 40)
         db.commit()
 
-        active_provider = provider or get_text_provider()
+        active_provider = provider or text_provider_from_settings(
+            provider_settings_for_project(db, campaign.project_id)
+        )
         brief = generate_brief(active_provider, campaign=campaign, tour=tour)
 
         campaign.brief = brief.model_dump(mode="json")

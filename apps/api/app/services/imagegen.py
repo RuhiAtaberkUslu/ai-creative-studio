@@ -13,11 +13,15 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.errors import AppError, NotFoundError
 from app.models.job import AIJob
-from app.providers import ImageProvider, get_image_provider
+from app.providers import ImageProvider, image_provider_from_settings
 from app.services.audit import record_audit
 from app.services.jobs import mark_failed, mark_running, mark_succeeded
 from app.services.media import save_upload
-from app.services.tenant import default_tenant_id, tenant_id_for_project
+from app.services.tenant import (
+    default_tenant_id,
+    provider_settings_for_project,
+    tenant_id_for_project,
+)
 from app.storage import get_storage
 from app.storage.base import StorageBackend
 
@@ -85,7 +89,9 @@ def run_image_job(
     seed = params.get("seed")
 
     try:
-        active_provider = provider or get_image_provider()
+        active_provider = provider or image_provider_from_settings(
+            provider_settings_for_project(db, job.project_id)
+        )
         active_storage = storage or get_storage()
 
         media_ids: list[str] = []

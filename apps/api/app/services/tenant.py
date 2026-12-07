@@ -86,3 +86,9 @@ def tenant_id_for_project(db: Session, project_id: uuid.UUID | None) -> uuid.UUI
         return None
     project = db.get(Project, project_id)
     return project.tenant_id if project else None
+
+
+def provider_settings_for_project(db: Session, project_id: uuid.UUID | None) -> dict:
+    """Projenin kiracısının sağlayıcı ayarını döndürür (yoksa boş dict)."""
+    tenant = get_tenant(db, tenant_id_for_project(db, project_id))
+    return (tenant.provider_settings if tenant else {}) or {}

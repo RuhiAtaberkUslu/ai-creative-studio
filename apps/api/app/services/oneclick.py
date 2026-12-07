@@ -18,7 +18,12 @@ from app.models.job import AIJob
 from app.models.media import MediaFile
 from app.models.project import Campaign, Project, Tour
 from app.models.template import Template
-from app.providers import ImageProvider, TextProvider, get_image_provider, get_text_provider
+from app.providers import (
+    ImageProvider,
+    TextProvider,
+    image_provider_from_settings,
+    text_provider_from_settings,
+)
 from app.services import brand as brand_service
 from app.services import caption as caption_service
 from app.services.audit import record_audit
@@ -26,7 +31,7 @@ from app.services.brief import generate_brief
 from app.services.design import render_design
 from app.services.jobs import mark_failed, mark_running, mark_succeeded
 from app.services.media import save_upload
-from app.services.tenant import default_tenant_id
+from app.services.tenant import default_tenant_id, provider_settings_for_project
 from app.services.templates import FORMATS
 from app.storage import get_storage
 from app.storage.base import StorageBackend
@@ -123,6 +128,7 @@ def run_one_click_job(
     formats = params.get("formats") or ["portrait"]
     generate_hero = bool(params.get("generate_hero", True))
     active_storage = storage or get_storage()
+    provider_cfg = provider_settings_for_project(db, project.id)
 
     media_ids: list[str] = []
     design_ids: list[str] = []
@@ -131,7 +137,9 @@ def run_one_click_job(
         # 1) Brief
         mark_running(db, job, "Kampanya brief'i oluşturuluyor", 10)
         db.commit()
-        brief = generate_brief(text_provider or get_text_provider(), campaign=campaign, tour=tour)
+        brief = generate_brief(
+            text_provider or text_provider_from_settings(provider_cfg), campaign=campaign, tour=tour
+        )
         campaign.brief = brief.model_dump(mode="json")
         campaign.status = "review"
         db.commit()
@@ -154,7 +162,7 @@ def run_one_click_job(
         if generate_hero:
             mark_running(db, job, "AI hero fotoğrafı üretiliyor", 35)
             db.commit()
-            provider = image_provider or get_image_provider()
+            provider = image_provider or image_provider_from_settings(provider_cfg)
             result = provider.generate(_hero_prompt(tour, campaign), width=1024, height=1024)
             if result.images:
                 hero_bytes = result.images[0]

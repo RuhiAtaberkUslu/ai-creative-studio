@@ -19,6 +19,7 @@ amaçlarıyla listeler. Sağlayıcılar:
 | T2 | Storyboard (system+user) | `app/services/storyboard.py::build_prompt` | Ollama | Sahne sahne video planı (storyboard) |
 | T3 | Serbest metin (system+prompt) | `app/api/v1/providers.py::text_generate` | Ollama | Elle/test amaçlı metin üretimi (API) |
 | T4 | `/no_think` soneki | `app/providers/text/ollama.py::generate` | Ollama | qwen3 düşünme çıktısını bastırıp nihai yanıtı almak |
+| T5 | OpenRouter bulut metin | `app/providers/text/openrouter.py::generate` | OpenRouter | Yönetici ayarıyla seçilen bulut metin (`qwen/qwen3-30b-a3b`); anahtar yoksa devre dışı |
 | G1 | Storyboard görsel promptu + stil soneki | `app/services/storyboard.py::build_prompt` + `STYLE_SUFFIX` | ComfyUI | Her sahnenin fotoğrafik görseli |
 | G2 | Hero promptu | `app/services/oneclick.py::_hero_prompt` | ComfyUI | Tek-tıkla kampanyada kahraman görsel |
 | G3 | Negatif prompt (workflow) | `app/providers/image/workflows/realvis_xl_txt2img.json` (düğüm 7) | ComfyUI | UI/mockup/metin/bozuk çıktıları engelleme |
@@ -148,6 +149,24 @@ Kurallar:
 user_content = f"{prompt} /no_think"
 options = {"temperature": ..., "num_ctx": ..., "top_p": ..., "top_k": ...}
 if json_format: options["format"] = "json"
+```
+
+---
+
+## T5 — OpenRouter bulut metin sağlayıcısı
+
+- **Konum:** `apps/api/app/providers/text/openrouter.py` → `generate()`
+- **Ne zaman kullanılır:** Kiracı `provider_settings.text_provider = "openrouter"`
+  ise (yönetici ayarı). Aksi halde yerel Ollama varsayılandır.
+- **Anahtar:** yalnızca `OPENROUTER_API_KEY` (ortam). Yoksa `ProviderNotConfigured`.
+- **Model:** `OPENROUTER_TEXT_MODEL` (varsayılan `qwen/qwen3-30b-a3b`).
+- **Seçim:** `text_provider_from_settings()` / `image_provider_from_settings()`
+  (`app/providers/__init__.py`); iş çalıştırıcıları kiracının ayarını okur
+  (`app/services/tenant.py::provider_settings_for_project`). Uç kullanıcıya gizli.
+
+```
+POST {OPENROUTER_BASE_URL}/chat/completions
+{ model, messages:[system?,user], temperature, [max_tokens], [response_format] }
 ```
 
 ---
