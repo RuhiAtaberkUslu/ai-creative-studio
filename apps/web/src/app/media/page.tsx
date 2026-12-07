@@ -83,18 +83,48 @@ function FilterChips({ origin, category }: { origin: string; category: string })
   );
 }
 
+const RENDERABLE_IMAGE = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/jpg",
+  "image/webp",
+  "image/gif",
+  "image/svg+xml",
+  "image/avif",
+]);
+
+function MediaPreview({ item }: { item: MediaItem }) {
+  if (item.category === "video") {
+    return (
+      <div className="relative h-full w-full">
+        <video
+          src={`${mediaContentUrl(item.id)}#t=0.2`}
+          muted
+          playsInline
+          preload="metadata"
+          className="h-full w-full object-cover"
+        />
+        <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <span className="rounded-full bg-black/50 px-2 py-1 text-xs text-white">▶</span>
+        </span>
+      </div>
+    );
+  }
+  if (item.category === "image" && item.mime_type && RENDERABLE_IMAGE.has(item.mime_type)) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={mediaContentUrl(item.id)} alt={item.origin} className="h-full w-full object-cover" />;
+  }
+  const ext = (item.mime_type ?? "dosya").split("/").pop() ?? "dosya";
+  return <span className="text-xs uppercase text-muted">{item.category} · {ext}</span>;
+}
+
 function MediaCard({ item }: { item: MediaItem }) {
   const label = ORIGIN_LABEL[item.origin] ?? item.origin;
   const dims = item.width && item.height ? `${item.width}×${item.height}` : "";
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-surface">
       <div className="flex h-40 items-center justify-center bg-background">
-        {item.mime_type?.startsWith("image/") ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={mediaContentUrl(item.id)} alt={label} className="h-full w-full object-cover" />
-        ) : (
-          <span className="text-xs text-muted">{item.mime_type}</span>
-        )}
+        <MediaPreview item={item} />
       </div>
       <div className="space-y-2 p-3">
         <div className="flex items-center justify-between text-xs text-muted">
