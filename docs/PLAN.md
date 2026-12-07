@@ -1,0 +1,130 @@
+# UYGULAMA PLANI — AI Creative Studio (Erova → SaaS)
+
+Bu dosya, `YOL_HARITASI.md` (ürün planı) ile fiilî kodun tek haritasıdır:
+**neyi yaptık**, **ne kaldı**, **hangi sırayla**, **hangi kararlar gerekli**.
+Boyutlar: S (küçük) · M (orta) · L (büyük). Her parça: test + gerçek doğrulama + commit.
+
+İlkeler (değişmez): uydurma veri yok · **onaysız yayın yok** · anahtarlar yalnızca
+ortam/kasada · sağlayıcı seçimi yöneticide · ücretli test yalnızca açık onayla ve sonda.
+
+---
+
+## A. TAMAMLANDANLAR ✅
+
+**Temel platform (Faz 1 altyapı)**
+- FastAPI + SQLAlchemy + Celery + Postgres/Redis + Next.js; Docker yığını; migration (alembic).
+- Provider deseni: metin (Ollama, OpenRouter), görsel (ComfyUI), video (OpenRouter, kapalı).
+- Marka/tur/kampanya/medya/proje modelleri + API + panel.
+
+**İçerik üretimi**
+- Brief (Ollama, JSON), storyboard (Ollama, JSON), görsel üretimi (ComfyUI RealVisXL).
+- Şablon/tema motoru (11 tema), format uyarlama (4:5, 1:1, 9:16, 16:9), QC.
+- Katmanlı çıktılar: PNG + katmanlı SVG + ORA.
+- Motion Studio: kinetik tipografi, geçişler, karışık medya, haritasız, marka kartları.
+- Tek-Tıkla Kampanya; deterministik caption.
+- VectorCraft editörü (katmanlı SVG/ORA düzenleme) canlı.
+
+**Faz 0 (düzeltmeler — roadmap)**
+- Facts serializer (düz metin, `repr` yok) · gün/gece düzeltmesi · koşullu caption emojisi.
+- Veo kapalı (`VIDEO_ENABLED=false`) + ai_video hatası loglanır.
+- Ollama: `format(json)`, `num_ctx`, `top_p`, `top_k`.
+- Hero promptundan Türkçe ad çıkarıldı · `camera_movement` bağlandı · `scene.request` + "auto" arşiv.
+
+**Faz 1 (Erova MVP — kısmi)**
+- **P1** Çok kiracılı + marka iskeleti (`tenants`, `tenant_id`, `/tenants`).
+- **P2** OpenRouter metin + kiracı bazlı sağlayıcı seçimi.
+- **P3** Marka hafızası + ses profili + prompt entegrasyonu.
+- **P4** Onay yaşam döngüsü (durum makinesi) + revizyon + marka hafızasına like/reject.
+- **Agent P1** Dry-run planlayıcı (HİBRİT: LLM plan + kod doğrulama + 1 onarım turu) + beat.
+- **Agent P2** Araç kayıt defteri + icra (ACT): tasarım/caption → onaya gönder.
+- **P5** İçerik takvimi (kendini doldurma) + otomatik şablon seçimi (`/calendar`).
+- **P6a** Agent `reel` → 9:16 Reels kapağı.
+- **UI** Sade menü + İçerik Stüdyosu (`/content`) + Yönetici (`/admin`) + onay görseli.
+
+---
+
+## B. KALAN İŞLER
+
+### Track 1 — İçerik üretimi derinleştirme
+| ID | İş | Boyut | Bağımlılık | Not |
+|---|---|---|---|---|
+| P6b | **Gerçek Reels videosu**: reel → storyboard → motion MP4 → onay | M | Agent P2, Motion | Kuyruklu (uzun); `generate_scenes=false` ile hızlı başlangıç |
+| P6c | Poster **cila**: Erova poster düzenini bire bir (rozet/şerit) | S–M | — | İsteğe bağlı |
+| P6d | **Çıktı yönetimi**: tasarım detayında "yeniden üret", versiyon | S | UI | |
+
+### Track 2 — Kurulum & marka çıkarımı (P7)
+| ID | İş | Boyut | Bağımlılık | Not |
+|---|---|---|---|---|
+| P7a | **Kurulum sihirbazı** (düz dil: işletme, site, Instagram) | M | P1 | Prompt/model alanı yok |
+| P7b | **Otomatik marka çıkarımı** (Instagram + site → ses profili taslağı) | L | P7a, P3 | Erişim kısıtlı; **yedek: Erova seed**; kişi adı yok |
+| P7c | **Erova seed** içe aktarma (marka hafızası yedeği) | S | P3 | `seed/` dosyası |
+| P7d | Site tarama kapsamı + özet onayı (kabul/düzelt) | M | P7b | |
+
+### Track 3 — Yayın (P8)
+| ID | İş | Boyut | Bağımlılık | Not |
+|---|---|---|---|---|
+| P8a | **Meta Graph API** yayın servisi (container → publish) | L | P4 | Erova hesabı + token gerekir |
+| P8b | **Herkese açık medya depolama** (imzalı/güvenli URL) | M | S3/benzeri | Seçim gerekli |
+| P8c | **Zamanlayıcı** (Celery beat; scheduled → publish) | M | P8a | Onaylıysa yayın |
+| P8d | Kota/hata yönetimi + düz dilde durum | M | P8a | |
+
+### Track 4 — Öğrenme (Faz 2)
+| ID | İş | Boyut | Bağımlılık | Not |
+|---|---|---|---|---|
+| F2a | **Insights toplayıcı** (`performance_snapshots`) | M | P8a | Meta 48 sa gecikme |
+| F2b | **Hafıza güncelleme** (beğeni/ret + insights → ağırlık) | M | P3, F2a | Planı besler |
+| F2c | **Prompt/plan entegrasyonu** (en iyi/kötü örnekler, kontrollü) | S–M | F2b | Agent PERCEIVE’a girer |
+
+### Track 5 — SaaS (Faz 3)
+| ID | İş | Boyut | Bağımlılık | Not |
+|---|---|---|---|---|
+| F3a | **Tenant izolasyonu** tüm sorgularda + testleri | L | P1 | Sızıntı testleri |
+| F3b | **Faturalama** (aylık plan + kredi) | L | F3a | Ödeme sağlayıcı önce raporlanır |
+| F3c | **Meta Advanced Access** akışı (App Review + verification) | L | P8a | Uzun süreç |
+| F3d | **Yönetim paneli** (kullanım/hata/kota) | M | F3b | |
+
+### Track 6 — UI cila
+| ID | İş | Boyut | Bağımlılık | Not |
+|---|---|---|---|---|
+| U1 | Takvim: ajanda/sürükle-bırak + proje filtresi | M | P5 | |
+| U2 | Tasarım detayı: büyük önizleme, katman bilgisi, yeniden üret | M | P4 | |
+| U3 | Mobil/erişilebilirlik + boş durumlar + tutarlı dil | M | — | |
+| U4 | İçerik Stüdyosu: adım adım sihirbaz hissi, ilerleme | S–M | — | |
+
+---
+
+## C. ÖNERİLEN UYGULAMA SIRASI
+1. **P6b** Gerçek Reels videosu (agent’ı motion’a bağla) — içerik üretimini tamamlar.
+2. **U2 + U1** Tasarım detayı ve takvim ajandası (görünür değer).
+3. **P7a → P7c** Kurulum sihirbazı + Erova seed (marka çıkarımı P7b’ye zemin).
+4. **P7b/P7d** Otomatik marka çıkarımı + özet onayı.
+5. **P8b → P8a → P8c** Yayın yolu (depolama → Meta → zamanlayıcı).
+6. **F2a → F2b → F2c** Öğrenme halkası.
+7. **F3a → F3b/F3c → F3d** SaaS.
+8. **U3/U4** Sürekli UI cila.
+
+---
+
+## D. AÇIK SORULAR (bazıları bloklayıcı)
+1. **Telefon**: 0850 303 01 60 mı, 0850 304 0060 mı? Kanonik hangisi?
+2. **Hitap**: gençlere “sen”, premium/50+ “siz” varsayılanı onaylanıyor mu?
+3. **Çıkış şehirleri**: Taşova/Erbaa/Niksar/Tokat mı; tur bazında API’den mi?
+4. **Hashtag**: hiç üretilmesin mi, yoksa Reels/reklam için mi?
+5. **Poster birincil çıktı** olsun mu; rozet/telefon şeridi marka ayarına işlensin mi?
+6. **Yasak ifadeler**: yalnızca “cennet, kaçırmayın, bambaşka, her şey dahil” mı?
+7. **Gerçek destinasyon fotoğrafları** arşive yüklenebilir mi (afiş arka planı)?
+8. **Brief düşünme modu** (`think`) denensin mi (yönetici kararı)?
+9. **destination_en**: Tour’a opsiyonel sütun mu, API’den mi?
+10. **Barındırma**: mevcut sunucu (`185.184.210.254`) onaysız kullanılmaz; ayrı mı?
+11. **Onaylayıcı sayısı** ve **Instagram erişim kapsamı** (son N gönderi/bio/site).
+
+---
+
+## E. KABUL KRİTERLERİ (özet — roadmap’ten)
+- Teknik bilgisi olmayan biri, sihirbaz sonrası ~10 dakikada ilk onaylanabilir içeriğe ulaşır.
+- Arayüzde prompt/model/anahtar görünmez.
+- Marka sesi Instagram + siteden çıkarılır; özet kabul/düzeltmeye açık.
+- Takvim kendini doldurur; şablon otomatik seçilir.
+- Onayla ya da düz cümleyle değişiklik iste; **onaysız yayın yok**.
+- Onaylı içerik zamanı gelince yayımlanır; hata düz dilde görünür ve tekrar denenebilir.
+- Aynı iş yerel ve (yönetici ayarı değişince) bulut metin sağlayıcısıyla çalışır.
