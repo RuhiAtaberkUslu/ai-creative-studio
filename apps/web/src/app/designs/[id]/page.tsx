@@ -40,6 +40,19 @@ type QcReport = {
   checks: QcCheck[];
 };
 
+const STATUS_LABEL: Record<string, string> = {
+  draft: "Taslak",
+  review: "İnceleme",
+  approved: "Onaylı",
+  rejected: "Reddedildi",
+};
+const KIND_LABEL: Record<string, string> = {
+  post: "Gönderi",
+  story: "Story",
+  reel: "Reels",
+  ad: "Reklam",
+};
+
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-4 border-b border-border py-2 text-sm last:border-0">
@@ -94,10 +107,10 @@ async function DesignDetail({ id }: { id: string }) {
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">
             Bilgiler
           </h2>
-          <Row label="Durum" value={design.status} />
+          <Row label="Durum" value={STATUS_LABEL[design.status] ?? design.status} />
           <Row label="Boyut" value={size} />
           <Row label="Şablon" value={design.layers?.template ?? "—"} />
-          <Row label="Tip" value={design.kind} />
+          <Row label="Tip" value={KIND_LABEL[design.kind] ?? design.kind} />
           <Row
             label="Tarih"
             value={new Date(design.created_at).toLocaleString("tr-TR")}

@@ -24,4 +24,5 @@ class CalendarItemRead(BaseModel):
     status: str
     source: str
     note: str | None = None
+    meta: dict = {}
     created_at: datetime
