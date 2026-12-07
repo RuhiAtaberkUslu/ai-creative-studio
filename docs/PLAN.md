@@ -86,10 +86,24 @@ ortam/kasada · sağlayıcı seçimi yöneticide · ücretli test yalnızca aç�
 ### Track 6 — UI cila
 | ID | İş | Boyut | Bağımlılık | Not |
 |---|---|---|---|---|
-| U1 | Takvim: ajanda/sürükle-bırak + proje filtresi | M | P5 | |
-| U2 | Tasarım detayı: büyük önizleme, katman bilgisi, yeniden üret | M | P4 | |
+| U1 | Takvim: aylık ızgara + güne tıkla + önizleme/drawer | M | P5 | ✅ TAMAMLANDI (ajanda/sürükle-bırak kaldı) |
+| U2 | Tasarım detayı: önizleme, etiketler, (yeniden üret) | M | P4 | ◐ Kısmi — "yeniden üret" kaldı |
 | U3 | Mobil/erişilebilirlik + boş durumlar + tutarlı dil | M | — | |
 | U4 | İçerik Stüdyosu: adım adım sihirbaz hissi, ilerleme | S–M | — | |
+
+### Track 7 — AI Düzen Üreticisi (şema tabanlı) — EN SONA
+**Karar:** AI, **hem post hem video** için **yeni düzen** üretir; **izinli bloklarla serbest**
+(güvenli alan + WCAG kontrast + 3 hiyerarşi + taşma kurallarına zorunlu). Metni **motor**
+basar; gerçekler yalnızca tur verisinden (facts). Geçersizse **hazır şablona düşer**.
+
+| ID | İş | Boyut | Bağımlılık | Not |
+|---|---|---|---|---|
+| AL1 | Düzen şeması + doğrulayıcı (izinli öğeler, güvenli alan, kontrast, taşma) | M | P6 | |
+| AL2 | LLM "düzen tasarımcısı" (post): marka+brief → düzen JSON → 1 düzeltme turu | M | AL1 | |
+| AL3 | `template_render` gelen düzeni çizer (PNG + katmanlı SVG/ORA) | M | AL1 | VectorCraft’ta düzenlenebilir |
+| AL4 | Video kompozisyon üretimi (öğe yerleşimi + varyant + geçiş) → motion | M | AL1 | |
+| AL5 | Fallback (geçersizse hazır şablon) + QC bağlantısı | S | AL3 | |
+| AL6 | UI: "AI düzen" anahtarı + sonuç önizleme | S–M | AL3 | |
 
 ---
 
@@ -103,6 +117,7 @@ ortam/kasada · sağlayıcı seçimi yöneticide · ücretli test yalnızca aç�
 6. **F2a → F2b → F2c** Öğrenme halkası.
 7. **F3a → F3b/F3c → F3d** SaaS.
 8. **U3/U4** Sürekli UI cila.
+9. **AL1 → AL6** AI Düzen Üreticisi (şema tabanlı; en son).
 
 ---
 
