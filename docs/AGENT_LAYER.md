@@ -140,3 +140,10 @@ turda agent bunu dikkate alır (öğrenme).
 **Sıradaki parçalar:** araç kayıt defteri + `render_design`/`build_caption` (ACT) →
 `evaluate` + sınırlı retry → takvim (P5) entegrasyonu → öğrenme (Faz 2).
 
+**Parça 2 (TAMAMLANDI):**
+- `app/agent/tools.py` (araç kayıt defteri + `render_design`/`build_caption` sarmalayıcıları)
+- `orchestrator.execute_run` (ACT): tasarım/caption üretir, **onaya gönderir**;
+  `evaluate_design` (QC) + **1 sınırlı retry**; `reel/video` dürüstçe ertelenir
+- API `POST /agent/runs/{id}/execute` + Celery `execute_content_task`
+- Canlı doğrulandı: plan → icra → 2 tasarım onaya gitti, caption üretildi, reel atlandı
+

@@ -1,0 +1,71 @@
+"""Agent araç kayıt defteri.
+
+Orkestratörün PLANI icra ederken çağırdığı, mevcut servisleri saran araçlar.
+Her araç GERÇEK servisi çağırır; uydurma yapmaz. Uç kullanıcı bu alanı görmez.
+"""
+
+from __future__ import annotations
+
+import types
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.errors import NotFoundError
+from app.models.media import MediaFile
+from app.models.project import Project, Tour
+from app.models.template import Template
+from app.services import brand as brand_service
+from app.services import caption as caption_service
+from app.storage.base import StorageBackend
+
+# aspect → format_id (templates.FORMATS)
+FORMAT_ID = {"4:5": "portrait", "1:1": "square", "9:16": "story", "16:9": "landscape"}
+
+# İcra edilebilen içerik tipleri
+DESIGN_KINDS = {"poster", "story", "ad"}
+CAPTION_KINDS = {"caption"}
+# reel/video şimdilik ertelenir (motion hattı ayrı parça)
+
+TOOL_SPECS: list[dict] = [
+    {"name": "render_design", "desc": "Şablondan yazılı tasarım üretir", "cost": "free"},
+    {"name": "build_caption", "desc": "Tur için deterministik caption üretir", "cost": "free"},
+    {"name": "submit_for_approval", "desc": "İçeriği onaya gönderir (yayın yok)", "cost": "free"},
+]
+
+
+def format_id_for(aspect: str | None) -> str:
+    return FORMAT_ID.get(aspect or "4:5", "portrait")
+
+
+def default_template(db: Session) -> Template:
+    template = db.execute(
+        select(Template).order_by(Template.created_at.asc())
+    ).scalars().first()
+    if template is None:
+        raise NotFoundError("Şablon yok; önce /templates/seed çalıştırın.")
+    return template
+
+
+def project_hero(db: Session, storage: StorageBackend, project_id) -> bytes | None:
+    media = db.execute(
+        select(MediaFile)
+        .where(MediaFile.project_id == project_id, MediaFile.origin == "ai_generated")
+        .order_by(MediaFile.created_at.desc()).limit(1)
+    ).scalars().first()
+    return storage.read(media.storage_key) if media else None
+
+
+def brand_logo(db: Session, storage: StorageBackend, project: Project) -> bytes | None:
+    if not project.brand_id:
+        return None
+    logo_id = brand_service.primary_logo_media_id(db, project.brand_id)
+    if not logo_id:
+        return None
+    media = db.get(MediaFile, logo_id)
+    return storage.read(media.storage_key) if media else None
+
+
+def caption_for_tour(tour: Tour | None) -> str:
+    campaign = types.SimpleNamespace(name=(tour.name if tour else "Kampanya"))
+    return caption_service.build_caption(tour, campaign)

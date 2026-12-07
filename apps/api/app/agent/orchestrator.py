@@ -12,12 +12,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agent import planner
+from app.agent import tools as agent_tools
 from app.core.config import get_settings
 from app.models.agent import AgentRun
 from app.models.project import Project, Tour
 from app.providers import text_provider_from_settings
+from app.services.approval import submit_for_approval
 from app.services.brand_memory import brand_context as build_brand_context
+from app.services.design import render_design
+from app.services.qc import evaluate_design
 from app.services.tenant import default_tenant_id, provider_settings_for_project, tenant_id_for_project
+from app.storage import get_storage
 
 DEFAULT_GOAL = "Bu hafta için içerik planı"
 
@@ -91,6 +96,64 @@ def plan_run(
         run.steps = (run.steps or []) + [
             {"step": "plan", "status": "error", "error": str(exc)[:300]}
         ]
+    db.commit()
+    db.refresh(run)
+    return run
+
+
+def execute_run(db: Session, run: AgentRun, *, storage=None) -> AgentRun:
+    """Planı icra eder (ACT): tasarım/caption üretir, onaya gönderir. Yayın yapmaz."""
+    storage = storage or get_storage()
+    project = db.get(Project, run.project_id) if run.project_id else None
+    if project is None:
+        run.status = "failed"
+        run.error = "Proje bulunamadı."
+        db.commit()
+        db.refresh(run)
+        return run
+
+    template = agent_tools.default_template(db)
+    hero = agent_tools.project_hero(db, storage, project.id)
+    logo = agent_tools.brand_logo(db, storage, project)
+
+    results: list[dict] = []
+    for idx, task in enumerate((run.plan or {}).get("tasks", []), start=1):
+        kind = task.get("kind")
+        tour = db.get(Tour, uuid.UUID(str(task["tour_id"]))) if task.get("tour_id") else None
+        entry: dict = {"index": idx, "kind": kind}
+        try:
+            if kind in agent_tools.DESIGN_KINDS:
+                fmt_id = agent_tools.format_id_for(task.get("format"))
+                design, media = render_design(
+                    db, storage, template=template, project=project, tour=tour,
+                    hero_bytes=hero, logo_bytes=logo, format_id=fmt_id,
+                )
+                report = evaluate_design(db, design)
+                retries = 0
+                while report.status == "error" and retries < 1:
+                    design, media = render_design(
+                        db, storage, template=template, project=project, tour=tour,
+                        hero_bytes=hero, logo_bytes=logo, format_id=fmt_id,
+                    )
+                    report = evaluate_design(db, design)
+                    retries += 1
+                approval = submit_for_approval(db, subject_type="design", subject_id=design.id)
+                entry.update({
+                    "design_id": str(design.id), "media_id": str(media.id),
+                    "approval_id": str(approval.id), "qc": report.status, "retries": retries,
+                })
+            elif kind in agent_tools.CAPTION_KINDS:
+                entry["caption"] = agent_tools.caption_for_tour(tour)
+            else:
+                entry.update({"skipped": True, "reason": "bu içerik tipi henüz icra edilmiyor"})
+        except Exception as exc:  # noqa: BLE001 - görev bazında hata
+            entry["error"] = str(exc)[:200]
+        results.append(entry)
+
+    produced = [r for r in results if r.get("approval_id")]
+    run.status = "waiting_approval" if produced else "done"
+    run.error = None
+    run.steps = (run.steps or []) + [{"step": "execute", "results": results}]
     db.commit()
     db.refresh(run)
     return run

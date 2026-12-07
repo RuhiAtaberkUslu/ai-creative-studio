@@ -15,7 +15,7 @@ from app.agent import orchestrator
 from app.core.errors import NotFoundError
 from app.db.session import get_db
 from app.schemas.agent import AgentRunCreate, AgentRunRead
-from app.tasks.agent import plan_content_task
+from app.tasks.agent import execute_content_task, plan_content_task
 
 router = APIRouter(prefix="/agent", tags=["agent"])
 
@@ -56,4 +56,19 @@ def replan(run_id: uuid.UUID, db: Session = Depends(get_db)) -> AgentRunRead:
     db.commit()
     db.refresh(run)
     plan_content_task.delay(str(run.id))
+    return AgentRunRead.model_validate(run)
+
+
+@router.post("/runs/{run_id}/execute", response_model=AgentRunRead, status_code=202)
+def execute(run_id: uuid.UUID, db: Session = Depends(get_db)) -> AgentRunRead:
+    """Planı icra et (taslak üret → onaya gönder). Yayın yapılmaz."""
+    run = orchestrator.get_run(db, run_id)
+    if run is None:
+        raise NotFoundError("Çalışma bulunamadı.")
+    if not (run.plan or {}).get("tasks"):
+        raise NotFoundError("Önce bir plan oluşturun.")
+    run.status = "running"
+    db.commit()
+    db.refresh(run)
+    execute_content_task.delay(str(run.id))
     return AgentRunRead.model_validate(run)

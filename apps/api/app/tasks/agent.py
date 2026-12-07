@@ -29,6 +29,18 @@ def plan_content_task(run_id: str) -> str:
     return run_id
 
 
+@celery_app.task(name="app.tasks.agent.execute_content")
+def execute_content_task(run_id: str) -> str:
+    db = SessionLocal()
+    try:
+        run = orchestrator.get_run(db, uuid.UUID(run_id))
+        if run is not None:
+            orchestrator.execute_run(db, run)
+    finally:
+        db.close()
+    return run_id
+
+
 @celery_app.task(name="app.tasks.agent.weekly_planning")
 def weekly_planning_task() -> int:
     """Marka bağlı projeler için haftalık dry-run plan oluşturur."""
