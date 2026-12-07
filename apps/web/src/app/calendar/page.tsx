@@ -24,34 +24,32 @@ const KIND: Record<string, string> = {
   ad: "Reklam",
 };
 
-const STATUS: Record<string, { label: string; className: string }> = {
-  planned: { label: "Planlandı", className: "text-muted" },
-  draft: { label: "Taslak", className: "text-muted" },
-  in_review: { label: "Onayda", className: "text-warning" },
-  scheduled: { label: "Zamanlandı", className: "text-accent" },
-  published: { label: "Yayınlandı", className: "text-success" },
-  failed: { label: "Hata", className: "text-danger" },
+const STATUS: Record<string, { label: string; chip: string }> = {
+  planned: { label: "Planlandı", chip: "bg-surface-2 text-muted" },
+  draft: { label: "Taslak", chip: "bg-surface-2 text-muted" },
+  in_review: { label: "Onayda", chip: "bg-warning/15 text-warning" },
+  scheduled: { label: "Zamanlandı", chip: "bg-accent/20 text-accent" },
+  published: { label: "Yayınlandı", chip: "bg-success/15 text-success" },
+  failed: { label: "Hata", chip: "bg-danger/15 text-danger" },
 };
 
-const DAYS = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
+const WEEKDAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const MONTHS = ["", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 
 function iso(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-function startOfWeek(d: Date): Date {
-  const s = new Date(d);
-  const shift = (s.getDay() + 6) % 7; // Pazartesi başı
-  s.setDate(s.getDate() - shift);
-  s.setHours(0, 0, 0, 0);
-  return s;
+function monthOf(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
-function fmtDay(isoDate: string): { weekday: string; label: string } {
-  const d = new Date(`${isoDate}T00:00:00`);
-  const idx = (d.getDay() + 6) % 7;
-  return { weekday: DAYS[idx], label: `${d.getDate()} ${MONTHS[d.getMonth() + 1]}` };
+function parseMonth(s: string | undefined): Date {
+  if (s) {
+    const [y, m] = s.split("-").map(Number);
+    if (y && m) return new Date(y, m - 1, 1);
+  }
+  return new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 }
 
 function itemHref(item: CalendarItem): string | null {
@@ -61,42 +59,20 @@ function itemHref(item: CalendarItem): string | null {
   return null;
 }
 
-function ItemRow({ item }: { item: CalendarItem }) {
-  const status = STATUS[item.status] ?? { label: item.status, className: "text-muted" };
-  const href = itemHref(item);
-  return (
-    <li className="flex items-center justify-between rounded-lg border border-border bg-surface px-3 py-2 text-sm">
-      <div className="min-w-0">
-        <span className="font-medium">{KIND[item.kind] ?? item.kind}</span>
-        <span className="ml-2 text-xs text-muted">{item.format ?? ""}</span>
-        {item.note ? <p className="truncate text-xs text-muted">{item.note}</p> : null}
-      </div>
-      <div className="flex shrink-0 items-center gap-3 text-xs">
-        <span className={status.className}>{status.label}</span>
-        {href ? (
-          <Link href={href} className="text-accent hover:underline">
-            aç
-          </Link>
-        ) : null}
-      </div>
-    </li>
-  );
-}
-
-async function CalendarWeek({ from }: { from: string }) {
+async function CalendarGrid({ month, day }: { month: string; day: string }) {
   await connection();
-  const start = startOfWeek(new Date(`${from}T00:00:00`));
-  const end = new Date(start);
-  end.setDate(start.getDate() + 6);
-  const prev = new Date(start);
-  prev.setDate(start.getDate() - 7);
-  const next = new Date(start);
-  next.setDate(start.getDate() + 7);
+  const base = parseMonth(month);
+  const y = base.getFullYear();
+  const m = base.getMonth();
+  const first = new Date(y, m, 1);
+  const last = new Date(y, m + 1, 0);
+  const prevMonth = new Date(y, m - 1, 1);
+  const nextMonth = new Date(y, m + 1, 1);
 
   let items: CalendarItem[] = [];
   try {
     items = await serverGet<CalendarItem[]>(
-      `/api/v1/calendar?date_from=${iso(start)}&date_to=${iso(end)}`,
+      `/api/v1/calendar?date_from=${iso(first)}&date_to=${iso(last)}`,
     );
   } catch {
     return (
@@ -107,73 +83,146 @@ async function CalendarWeek({ from }: { from: string }) {
   }
 
   const byDay = new Map<string, CalendarItem[]>();
-  for (let i = 0; i < 7; i += 1) {
-    const d = new Date(start);
-    d.setDate(start.getDate() + i);
-    byDay.set(iso(d), []);
-  }
   for (const item of items) {
-    const list = byDay.get(item.scheduled_for);
-    if (list) list.push(item);
+    const list = byDay.get(item.scheduled_for) ?? [];
+    list.push(item);
+    byDay.set(item.scheduled_for, list);
   }
+
+  const lead = (first.getDay() + 6) % 7;
+  const cells: (Date | null)[] = [];
+  for (let i = 0; i < lead; i += 1) cells.push(null);
+  for (let d = 1; d <= last.getDate(); d += 1) cells.push(new Date(y, m, d));
+  while (cells.length % 7 !== 0) cells.push(null);
+
+  const todayIso = iso(new Date());
+  const monthPrefix = monthOf(base);
+  const selected = day && day.startsWith(monthPrefix) ? day : `${monthPrefix}-01`;
+  const selectedItems = byDay.get(selected) ?? [];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex items-center justify-between">
         <Link
-          href={`/calendar?from=${iso(prev)}`}
+          href={`/calendar?month=${monthOf(prevMonth)}`}
           className="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-surface-2"
         >
-          ← Önceki hafta
+          ← {MONTHS[prevMonth.getMonth() + 1]}
         </Link>
-        <span className="text-sm text-muted">
-          {fmtDay(iso(start)).label} – {fmtDay(iso(end)).label} ·{" "}
-          {items.length} içerik
+        <span className="text-base font-semibold">
+          {MONTHS[m + 1]} {y}
         </span>
         <Link
-          href={`/calendar?from=${iso(next)}`}
+          href={`/calendar?month=${monthOf(nextMonth)}`}
           className="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-surface-2"
         >
-          Sonraki hafta →
+          {MONTHS[nextMonth.getMonth() + 1]} →
         </Link>
       </div>
 
-      <div className="space-y-4">
-        {[...byDay.entries()].map(([day, list]) => {
-          const { weekday, label } = fmtDay(day);
-          return (
-            <section key={day}>
-              <div className="mb-2 flex items-center gap-2">
-                <h2 className="text-sm font-semibold">{weekday}</h2>
-                <span className="text-xs text-muted">{label}</span>
-                {list.length > 0 ? (
-                  <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-muted">
-                    {list.length}
-                  </span>
-                ) : null}
-              </div>
-              {list.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-border/70 px-3 py-2 text-xs text-muted/70">
-                  içerik yok
-                </p>
-              ) : (
-                <ul className="space-y-2">
-                  {list.map((item) => (
-                    <ItemRow key={item.id} item={item} />
-                  ))}
-                </ul>
-              )}
-            </section>
-          );
-        })}
+      <div>
+        <div className="grid grid-cols-7 gap-1 pb-1 text-center text-[11px] uppercase tracking-wide text-muted">
+          {WEEKDAYS.map((w) => (
+            <span key={w}>{w}</span>
+          ))}
+        </div>
+        <div className="grid grid-cols-7 gap-1">
+          {cells.map((cell, i) => {
+            if (!cell) return <div key={i} className="min-h-20 rounded-lg" />;
+            const key = iso(cell);
+            const list = byDay.get(key) ?? [];
+            const isToday = key === todayIso;
+            const isSelected = key === selected;
+            return (
+              <Link
+                key={i}
+                href={`/calendar?month=${monthPrefix}&day=${key}`}
+                className={`min-h-20 rounded-lg border p-1.5 text-left transition-colors ${
+                  isSelected
+                    ? "border-accent bg-accent/10"
+                    : isToday
+                      ? "border-accent/50 bg-surface"
+                      : "border-border bg-surface hover:border-accent/40"
+                }`}
+              >
+                <span
+                  className={`text-xs ${isToday ? "font-semibold text-accent" : "text-muted"}`}
+                >
+                  {cell.getDate()}
+                </span>
+                <div className="mt-1 space-y-0.5">
+                  {list.slice(0, 3).map((item) => {
+                    const st = STATUS[item.status] ?? { label: item.status, chip: "bg-surface-2 text-muted" };
+                    return (
+                      <span
+                        key={item.id}
+                        className={`block truncate rounded px-1 text-[10px] ${st.chip}`}
+                        title={`${KIND[item.kind] ?? item.kind} · ${st.label}`}
+                      >
+                        {KIND[item.kind] ?? item.kind}
+                      </span>
+                    );
+                  })}
+                  {list.length > 3 ? (
+                    <span className="block px-1 text-[10px] text-muted">+{list.length - 3}</span>
+                  ) : null}
+                </div>
+              </Link>
+            );
+          })}
+        </div>
       </div>
+
+      <section className="rounded-xl border border-border bg-surface p-4">
+        <h2 className="mb-3 text-sm font-semibold">
+          {(() => {
+            const d = new Date(`${selected}T00:00:00`);
+            return `${d.getDate()} ${MONTHS[d.getMonth() + 1]} — ${
+              ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"][(d.getDay() + 6) % 7]
+            }`;
+          })()}
+        </h2>
+        {selectedItems.length === 0 ? (
+          <p className="text-sm text-muted">Bu günde içerik yok.</p>
+        ) : (
+          <ul className="space-y-2">
+            {selectedItems.map((item) => {
+              const st = STATUS[item.status] ?? { label: item.status, chip: "bg-surface-2 text-muted" };
+              const href = itemHref(item);
+              return (
+                <li
+                  key={item.id}
+                  className="flex items-center justify-between rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+                >
+                  <div className="min-w-0">
+                    <span className="font-medium">{KIND[item.kind] ?? item.kind}</span>
+                    <span className="ml-2 text-xs text-muted">{item.format ?? ""}</span>
+                    {item.note ? (
+                      <p className="truncate text-xs text-muted">{item.note}</p>
+                    ) : null}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3 text-xs">
+                    <span className={`rounded px-2 py-0.5 ${st.chip}`}>{st.label}</span>
+                    {href ? (
+                      <Link href={href} className="text-accent hover:underline">
+                        aç
+                      </Link>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
 
 export default async function CalendarPage(props: PageProps<"/calendar">) {
   const searchParams = await props.searchParams;
-  const from = typeof searchParams.from === "string" ? searchParams.from : iso(new Date());
+  const month = typeof searchParams.month === "string" ? searchParams.month : undefined;
+  const day = typeof searchParams.day === "string" ? searchParams.day : "";
 
   return (
     <div className="flex min-h-screen">
@@ -183,7 +232,7 @@ export default async function CalendarPage(props: PageProps<"/calendar">) {
           <div>
             <h1 className="text-2xl font-semibold">Takvim</h1>
             <p className="mt-1 text-sm text-muted">
-              Haftalık içerik ajandası. Plan oluşturunca takvim kendini doldurur.
+              Aylık içerik takvimi. Bir güne tıklayıp o günün içeriklerini gör.
             </p>
           </div>
           <Link
@@ -193,8 +242,8 @@ export default async function CalendarPage(props: PageProps<"/calendar">) {
             İçerik Stüdyosu →
           </Link>
         </header>
-        <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-surface" />}>
-          <CalendarWeek from={from} />
+        <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-surface" />}>
+          <CalendarGrid month={month ?? ""} day={day} />
         </Suspense>
       </main>
     </div>
