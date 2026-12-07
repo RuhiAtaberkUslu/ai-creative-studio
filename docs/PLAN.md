@@ -94,6 +94,7 @@ ortam/kasada · sağlayıcı seçimi yöneticide · ücretli test yalnızca aç�
 ---
 
 ## C. ÖNERİLEN UYGULAMA SIRASI
+0. **Track 0** (P0a–P0f): karar kaynaklı küçük işler (telefon, hitap, çıkış şehirleri, hashtag, think, gerçek foto).
 1. **P6b** Gerçek Reels videosu (agent’ı motion’a bağla) — içerik üretimini tamamlar.
 2. **U2 + U1** Tasarım detayı ve takvim ajandası (görünür değer).
 3. **P7a → P7c** Kurulum sihirbazı + Erova seed (marka çıkarımı P7b’ye zemin).
@@ -105,18 +106,30 @@ ortam/kasada · sağlayıcı seçimi yöneticide · ücretli test yalnızca aç�
 
 ---
 
-## D. AÇIK SORULAR (bazıları bloklayıcı)
-1. **Telefon**: 0850 303 01 60 mı, 0850 304 0060 mı? Kanonik hangisi?
-2. **Hitap**: gençlere “sen”, premium/50+ “siz” varsayılanı onaylanıyor mu?
-3. **Çıkış şehirleri**: Taşova/Erbaa/Niksar/Tokat mı; tur bazında API’den mi?
-4. **Hashtag**: hiç üretilmesin mi, yoksa Reels/reklam için mi?
-5. **Poster birincil çıktı** olsun mu; rozet/telefon şeridi marka ayarına işlensin mi?
-6. **Yasak ifadeler**: yalnızca “cennet, kaçırmayın, bambaşka, her şey dahil” mı?
-7. **Gerçek destinasyon fotoğrafları** arşive yüklenebilir mi (afiş arka planı)?
-8. **Brief düşünme modu** (`think`) denensin mi (yönetici kararı)?
-9. **destination_en**: Tour’a opsiyonel sütun mu, API’den mi?
-10. **Barındırma**: mevcut sunucu (`185.184.210.254`) onaysız kullanılmaz; ayrı mı?
-11. **Onaylayıcı sayısı** ve **Instagram erişim kapsamı** (son N gönderi/bio/site).
+## D. KARARLAR (onaylandı)
+1. **Telefon (kanonik):** `0850 303 01 60`. Tüm caption/afişlerde bu kullanılır.
+2. **Hitap:** **Kitle bazlı otomatik** — genç/kampanya → “sen”, premium/50+ → “siz”.
+3. **Çıkış şehirleri:** Sabit liste → **Taşova · Erbaa · Niksar · Tokat**.
+4. **Hashtag:** **Yalnızca Reels/reklam** için üretilir; normal post/caption’da yok.
+5. **Poster birincil mi:** **Hayır** — poster/story/reels **çok formatlı** eş ağırlıklı.
+6. **Yasak ifade:** **Kısıt yok** (uydurma yok, gerçekler korunur).
+7. **Gerçek foto arşivi:** **Evet** — kendi fotoğrafları yüklenip arka plan olarak kullanılabilir.
+8. **Brief think modu:** **Denensin** (`think=True` opsiyonu; kalite ölçülür).
+9. **destination_en:** **Gerek yok** (görsel promptları zaten İngilizce üretiliyor).
+10. **Barındırma:** **Şimdilik ertele** (yerel/Docker; sunucuya kurulum ayrı onayla).
+11. **Onaylayıcı:** **Tek kişi** (rol sistemi gerekmiyor).
+12. **Instagram erişimi (P7b):** **Son N gönderi + bio**.
+
+### Track 0 — Kararlardan doğan küçük işler
+| ID | İş | Boyut | Not |
+|---|---|---|---|
+| P0a | Kanonik telefonu varsayılan yap (`0850 303 01 60`) | S | Seed/booking default |
+| P0b | Hitap kuralı: kitleye göre sen/siz (brief + storyboard prompt) | S | “Kitle bazlı otomatik” |
+| P0c | Çıkış şehirleri sabit listesini facts/tur varsayılanı yap | S | Taşova·Erbaa·Niksar·Tokat |
+| P0d | Hashtag kuralı: yalnızca Reels/reklam (brief) | S | Normal içerikte yok |
+| P0e | Brief `think=True` opsiyonu + ölçüm | S | Ollama |
+| P0f | Yüklenen gerçek fotoğrafı hero olarak kullanma (design + agent arşiv) | S–M | “auto” arşiv etiketleri |
+
 
 ---
 
