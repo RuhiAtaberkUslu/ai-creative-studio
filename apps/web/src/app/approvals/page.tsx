@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { ApprovalActions } from "@/components/approval-actions";
+import { PreviewLink } from "@/components/preview-link";
 import { StudioSidebar } from "@/components/studio-sidebar";
 import { mediaContentUrl, serverGet } from "@/lib/api";
 
@@ -43,23 +44,20 @@ function ApprovalCard({ approval }: { approval: Approval }) {
     <div className="rounded-xl border border-border bg-surface p-4">
       <div className="flex items-start gap-3">
         {approval.subject_media_id ? (
-          href ? (
-            <Link href={href} className="shrink-0">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={mediaContentUrl(approval.subject_media_id)}
-                alt="İçerik"
-                className="h-20 w-16 rounded-lg border border-border object-cover"
-              />
-            </Link>
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
+          <PreviewLink
+            designId={approval.subject_type === "design" ? approval.subject_id : undefined}
+            videoId={approval.subject_type === "video" ? approval.subject_id : undefined}
+            approvalId={approval.id}
+            approvalState={approval.state}
+            className="shrink-0"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={mediaContentUrl(approval.subject_media_id)}
               alt="İçerik"
-              className="h-20 w-16 shrink-0 rounded-lg border border-border object-cover"
+              className="h-20 w-16 rounded-lg border border-border object-cover"
             />
-          )
+          </PreviewLink>
         ) : null}
 
         <div className="min-w-0 flex-1">

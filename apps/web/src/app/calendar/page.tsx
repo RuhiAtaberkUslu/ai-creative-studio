@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { PreviewLink } from "@/components/preview-link";
 import { StudioSidebar } from "@/components/studio-sidebar";
-import { serverGet } from "@/lib/api";
+import { mediaContentUrl, serverGet } from "@/lib/api";
 
 type CalendarItem = {
   id: string;
@@ -14,6 +15,7 @@ type CalendarItem = {
   design_id: string | null;
   approval_id: string | null;
   meta: { video_id?: string } | null;
+  preview_media_id: string | null;
 };
 
 const KIND: Record<string, string> = {
@@ -189,12 +191,29 @@ async function CalendarGrid({ month, day }: { month: string; day: string }) {
             {selectedItems.map((item) => {
               const st = STATUS[item.status] ?? { label: item.status, chip: "bg-surface-2 text-muted" };
               const href = itemHref(item);
+              const hasPreview = Boolean(item.design_id || item.meta?.video_id || item.approval_id);
               return (
                 <li
                   key={item.id}
-                  className="flex items-center justify-between rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+                  className="flex items-center gap-3 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
                 >
-                  <div className="min-w-0">
+                  {item.preview_media_id ? (
+                    <PreviewLink
+                      designId={item.design_id ?? undefined}
+                      videoId={item.meta?.video_id}
+                      approvalId={item.approval_id ?? undefined}
+                      approvalState={item.status}
+                      className="shrink-0"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={mediaContentUrl(item.preview_media_id)}
+                        alt=""
+                        className="h-14 w-12 rounded-md border border-border object-cover"
+                      />
+                    </PreviewLink>
+                  ) : null}
+                  <div className="min-w-0 flex-1">
                     <span className="font-medium">{KIND[item.kind] ?? item.kind}</span>
                     <span className="ml-2 text-xs text-muted">{item.format ?? ""}</span>
                     {item.note ? (
@@ -203,9 +222,20 @@ async function CalendarGrid({ month, day }: { month: string; day: string }) {
                   </div>
                   <div className="flex shrink-0 items-center gap-3 text-xs">
                     <span className={`rounded px-2 py-0.5 ${st.chip}`}>{st.label}</span>
+                    {hasPreview ? (
+                      <PreviewLink
+                        designId={item.design_id ?? undefined}
+                        videoId={item.meta?.video_id}
+                        approvalId={item.approval_id ?? undefined}
+                        approvalState={item.status}
+                        className="text-accent hover:underline"
+                      >
+                        Gör
+                      </PreviewLink>
+                    ) : null}
                     {href ? (
-                      <Link href={href} className="text-accent hover:underline">
-                        aç
+                      <Link href={href} className="text-muted hover:underline">
+                        tam sayfa
                       </Link>
                     ) : null}
                   </div>

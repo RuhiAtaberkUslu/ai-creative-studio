@@ -25,4 +25,5 @@ class CalendarItemRead(BaseModel):
     source: str
     note: str | None = None
     meta: dict = {}
+    preview_media_id: uuid.UUID | None = None
     created_at: datetime

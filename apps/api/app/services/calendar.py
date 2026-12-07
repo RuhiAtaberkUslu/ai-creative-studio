@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 
 from app.models.agent import AgentRun
 from app.models.calendar import CalendarItem
+from app.models.design import Design
+from app.models.video import Video
 from app.services.tenant import tenant_id_for_project
 
 
@@ -118,3 +120,15 @@ def list_items(
     if date_to:
         stmt = stmt.where(CalendarItem.scheduled_for <= date_to)
     return list(db.execute(stmt).scalars().all())
+
+
+def preview_media_id(db: Session, item: CalendarItem) -> uuid.UUID | None:
+    """Önizleme için görsel/video medya id'si."""
+    if item.design_id:
+        design = db.get(Design, item.design_id)
+        return design.media_file_id if design else None
+    video_id = (item.meta or {}).get("video_id")
+    if video_id:
+        video = db.get(Video, uuid.UUID(str(video_id)))
+        return video.output_file_id if video else None
+    return None

@@ -25,4 +25,9 @@ def list_calendar(
     items = calendar_service.list_items(
         db, project_id=project_id, date_from=date_from, date_to=date_to
     )
-    return [CalendarItemRead.model_validate(i) for i in items]
+    reads: list[CalendarItemRead] = []
+    for item in items:
+        read = CalendarItemRead.model_validate(item)
+        read.preview_media_id = calendar_service.preview_media_id(db, item)
+        reads.append(read)
+    return reads
