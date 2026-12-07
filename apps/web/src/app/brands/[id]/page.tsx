@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -65,11 +66,16 @@ export default async function BrandPage(props: PageProps<"/brands/[id]">) {
     <div className="flex min-h-screen">
       <StudioSidebar active="/brands" />
       <main className="flex-1 p-8">
+        <Link href="/brands" className="text-sm text-muted hover:underline">
+          ← Markalar
+        </Link>
+        <div className="mt-2">
         <Suspense
           fallback={<div className="h-64 animate-pulse rounded-xl bg-surface" />}
         >
           <BrandDetail id={id} />
         </Suspense>
+        </div>
       </main>
     </div>
   );

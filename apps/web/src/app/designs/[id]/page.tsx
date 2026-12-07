@@ -249,11 +249,16 @@ export default async function DesignPage(props: PageProps<"/designs/[id]">) {
     <div className="flex min-h-screen">
       <StudioSidebar active="/designs" />
       <main className="flex-1 p-8">
+        <Link href="/designs" className="text-sm text-muted hover:underline">
+          ← Tasarımlar
+        </Link>
+        <div className="mt-2">
         <Suspense
           fallback={<div className="h-96 animate-pulse rounded-xl bg-surface" />}
         >
           <DesignDetail id={id} />
         </Suspense>
+        </div>
       </main>
     </div>
   );

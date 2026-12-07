@@ -87,7 +87,7 @@ ortam/kasada · sağlayıcı seçimi yöneticide · ücretli test yalnızca aç�
 | ID | İş | Boyut | Bağımlılık | Not |
 |---|---|---|---|---|
 | U1 | Takvim: aylık ızgara + güne tıkla + önizleme/drawer | M | P5 | ✅ TAMAMLANDI (ajanda/sürükle-bırak kaldı) |
-| U2 | Tasarım detayı: önizleme, etiketler, (yeniden üret) | M | P4 | ◐ Kısmi — "yeniden üret" kaldı |
+| U2 | Tasarım detayı: önizleme, etiketler, yeniden üret | M | P4 | ✅ TAMAMLANDI |
 | U3 | Mobil/erişilebilirlik + boş durumlar + tutarlı dil | M | — | |
 | U4 | İçerik Stüdyosu: adım adım sihirbaz hissi, ilerleme | S–M | — | |
 
