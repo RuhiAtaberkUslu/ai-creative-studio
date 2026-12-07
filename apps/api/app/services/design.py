@@ -18,8 +18,9 @@ from app.core.config import get_settings
 from app.core.errors import NotFoundError
 from app.models.design import Design
 from app.models.media import MediaFile
-from app.models.project import Project, Tour
+from app.models.project import Campaign, Project, Tour
 from app.models.template import Template
+from app.services import brand as brand_service
 from app.services.media import save_upload
 from app.services.templates import adapt_layout, get_format
 from app.services.template_render import (
@@ -183,6 +184,68 @@ def render_design(
     db.commit()
     db.refresh(design)
     return design, media
+
+
+_FORMAT_BY_DIM = {
+    (1080, 1350): "portrait",
+    (1080, 1080): "square",
+    (1080, 1920): "story",
+    (1920, 1080): "landscape",
+}
+
+
+def project_hero_bytes(db: Session, storage: StorageBackend, project_id: uuid.UUID) -> bytes | None:
+    media = db.execute(
+        select(MediaFile)
+        .where(
+            MediaFile.project_id == project_id,
+            MediaFile.category == "image",
+            MediaFile.origin.in_(("ai_generated", "uploaded", "original")),
+        )
+        .order_by(MediaFile.created_at.desc()).limit(1)
+    ).scalars().first()
+    return storage.read(media.storage_key) if media else None
+
+
+def regenerate_design(
+    db: Session, storage: StorageBackend, design: Design
+) -> tuple[Design, MediaFile]:
+    """Aynı şablon/proje/format ile tasarımı yeniden üretir (yeni kayıt)."""
+    project = db.get(Project, design.project_id)
+    if project is None:
+        raise NotFoundError("Proje bulunamadı.")
+    template = db.get(Template, design.template_id) if design.template_id else None
+    if template is None:
+        template = db.execute(
+            select(Template).order_by(Template.created_at.asc())
+        ).scalars().first()
+    if template is None:
+        raise NotFoundError("Şablon yok; önce /templates/seed çalıştırın.")
+    campaign = db.get(Campaign, design.campaign_id) if design.campaign_id else None
+    tour = db.get(Tour, campaign.tour_id) if campaign and campaign.tour_id else None
+
+    hero = project_hero_bytes(db, storage, project.id)
+    logo = None
+    if project.brand_id:
+        logo_id = brand_service.primary_logo_media_id(db, project.brand_id)
+        if logo_id:
+            logo_media = db.get(MediaFile, logo_id)
+            logo = storage.read(logo_media.storage_key) if logo_media else None
+
+    fmt = design.format or {}
+    format_id = _FORMAT_BY_DIM.get((fmt.get("width"), fmt.get("height")))
+
+    return render_design(
+        db,
+        storage,
+        template=template,
+        project=project,
+        tour=tour,
+        campaign_id=design.campaign_id,
+        hero_bytes=hero,
+        logo_bytes=logo,
+        format_id=format_id,
+    )
 
 
 def list_designs(

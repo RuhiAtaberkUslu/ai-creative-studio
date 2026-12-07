@@ -12,6 +12,8 @@ from app.schemas.design import DesignRead
 from app.schemas.qc import QcReport
 from app.services import design as design_service
 from app.services import qc as qc_service
+from app.storage import get_storage
+from app.storage.base import StorageBackend
 
 router = APIRouter(prefix="/designs", tags=["designs"])
 
@@ -40,6 +42,17 @@ def get_design(design_id: uuid.UUID, db: Session = Depends(get_db)) -> DesignRea
 def design_qc(design_id: uuid.UUID, db: Session = Depends(get_db)) -> QcReport:
     design = design_service.get_design_or_404(db, design_id)
     return qc_service.evaluate_design(db, design)
+
+
+@router.post("/{design_id}/regenerate", response_model=DesignRead, status_code=201)
+def regenerate_design(
+    design_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    storage: StorageBackend = Depends(get_storage),
+) -> DesignRead:
+    design = design_service.get_design_or_404(db, design_id)
+    new_design, _media = design_service.regenerate_design(db, storage, design)
+    return DesignRead.model_validate(new_design)
 
 
 @router.delete("/{design_id}", status_code=204)

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { ApprovalSubmitButton } from "@/components/approval-submit-button";
 import { DesignDeleteButton } from "@/components/design-delete-button";
+import { DesignRegenerateButton } from "@/components/design-regenerate-button";
 import { StudioSidebar } from "@/components/studio-sidebar";
 import { ApiError, mediaContentUrl, serverGet } from "@/lib/api";
 
@@ -234,6 +235,7 @@ async function DesignDetail({ id }: { id: string }) {
               Onaylandı ✓
             </span>
           ) : null}
+          <DesignRegenerateButton designId={design.id} />
           <DesignDeleteButton designId={design.id} />
         </div>
       </aside>
