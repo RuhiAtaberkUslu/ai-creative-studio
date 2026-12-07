@@ -14,9 +14,11 @@ from app.schemas.approval import (
     ApprovalSubmit,
     ChangeRequest,
     FailRequest,
+    PublishRequest,
     ScheduleRequest,
 )
 from app.services import approval as approval_service
+from app.services import publishing as publishing_service
 
 router = APIRouter(prefix="/approvals", tags=["approvals"])
 
@@ -138,4 +140,18 @@ def fail(
 ) -> ApprovalRead:
     approval = approval_service.get_or_404(db, approval_id)
     approval = approval_service.fail(db, approval, error=data.error)
+    return _to_read(db, approval)
+
+
+@router.post("/{approval_id}/publish-meta", response_model=ApprovalRead)
+def publish_meta(
+    approval_id: uuid.UUID,
+    data: PublishRequest | None = None,
+    db: Session = Depends(get_db),
+) -> ApprovalRead:
+    """Onaylı içeriği Meta (Instagram) ile gerçekten yayınlar."""
+    approval = approval_service.get_or_404(db, approval_id)
+    approval = publishing_service.publish_approval(
+        db, approval, caption=(data.caption if data else None)
+    )
     return _to_read(db, approval)

@@ -31,6 +31,10 @@ class FailRequest(BaseModel):
     error: str
 
 
+class PublishRequest(BaseModel):
+    caption: str | None = None
+
+
 class ApprovalRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -45,6 +49,7 @@ class ApprovalRead(BaseModel):
     scheduled_at: datetime | None = None
     published_at: datetime | None = None
     error: str | None = None
+    meta: dict = {}
     decided_at: datetime | None = None
     created_at: datetime
     subject_label: str | None = None

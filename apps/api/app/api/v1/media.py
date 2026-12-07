@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import io
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
+from PIL import Image
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -122,6 +124,27 @@ def get_media_thumbnail(
     except FileNotFoundInStorageError as exc:
         raise NotFoundError("Thumbnail depoda bulunamadı.") from exc
     return Response(content=data, media_type="image/jpeg")
+
+
+@router.get("/{media_id}/ig.jpg")
+def get_media_ig_jpeg(
+    media_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    storage: StorageBackend = Depends(get_storage),
+) -> Response:
+    """Instagram yayını için JPEG (Meta yalnızca JPEG görsel kabul eder)."""
+    record = _get_or_404(db, media_id)
+    try:
+        data = storage.read(record.storage_key)
+    except FileNotFoundInStorageError as exc:
+        raise NotFoundError("Dosya depoda bulunamadı.") from exc
+    try:
+        image = Image.open(io.BytesIO(data)).convert("RGB")
+    except Exception as exc:  # noqa: BLE001
+        raise NotFoundError("Bu kayıt bir görsel değil.") from exc
+    buffer = io.BytesIO()
+    image.save(buffer, format="JPEG", quality=92)
+    return Response(content=buffer.getvalue(), media_type="image/jpeg")
 
 
 @router.delete("/{media_id}", status_code=204)

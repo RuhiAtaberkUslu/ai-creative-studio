@@ -35,6 +35,7 @@ class Approval(UUIDMixin, TimestampMixin, Base):
     scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error: Mapped[str | None] = mapped_column(Text)
+    meta: Mapped[dict] = mapped_column(JSONB, default=dict)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

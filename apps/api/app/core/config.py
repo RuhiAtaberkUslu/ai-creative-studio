@@ -88,6 +88,15 @@ class Settings(BaseSettings):
     default_departure_cities: str = "Taşova, Erbaa, Niksar, Tokat"
     brief_think: bool = True          # brief üretiminde düşünme modu
 
+    # --- Meta (Instagram) yayın — Facebook Login (Page'li) ---
+    meta_enabled: bool = False
+    meta_access_token: str = ""       # Page access token
+    meta_ig_user_id: str = ""         # Instagram Business Account ID
+    meta_page_id: str = ""
+    meta_graph_host: str = "graph.facebook.com"
+    meta_api_version: str = "v23.0"
+    public_media_base_url: str = ""   # medyanın herkese açık taban adresi (tünel/sunucu)
+
     @property
     def is_development(self) -> bool:
         return self.app_env == "development"

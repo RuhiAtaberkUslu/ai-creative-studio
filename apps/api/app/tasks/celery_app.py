@@ -22,6 +22,7 @@ celery_app = Celery(
         "app.tasks.brief",
         "app.tasks.imagegen",
         "app.tasks.oneclick",
+        "app.tasks.publishing",
         "app.tasks.storyboard",
         "app.tasks.motion",
     ],
@@ -43,6 +44,11 @@ celery_app.conf.update(
         "agent-weekly-planning": {
             "task": "app.tasks.agent.weekly_planning",
             "schedule": crontab(hour=9, minute=0, day_of_week=1),  # Pazartesi 09:00
+        },
+        # Zamanı gelen onaylı içerikleri yayınla (her 5 dakika; META_ENABLED ise).
+        "publish-due": {
+            "task": "app.tasks.publishing.publish_due",
+            "schedule": crontab(minute="*/5"),
         },
     },
 )

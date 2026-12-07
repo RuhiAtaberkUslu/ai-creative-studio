@@ -16,6 +16,9 @@ type Approval = {
   subject_media_id: string | null;
   comment: string | null;
   change_note: string | null;
+  published_at: string | null;
+  error: string | null;
+  meta: { ig_media_id?: string } | null;
   created_at: string;
   decided_at: string | null;
 };
@@ -31,6 +34,7 @@ const STATE: Record<string, { label: string; className: string }> = {
 };
 
 const OPEN_STATES = new Set(["in_review", "changes_requested"]);
+const ACTIONABLE = new Set(["in_review", "changes_requested", "approved", "scheduled", "failed"]);
 
 function ApprovalCard({ approval }: { approval: Approval }) {
   const state = STATE[approval.state] ?? {
@@ -80,10 +84,19 @@ function ApprovalCard({ approval }: { approval: Approval }) {
             <span className={`text-sm ${state.className}`}>{state.label}</span>
           </div>
 
-          {OPEN_STATES.has(approval.state) ? (
+          {ACTIONABLE.has(approval.state) ? (
             <div className="mt-3">
               <ApprovalActions approvalId={approval.id} state={approval.state} />
             </div>
+          ) : null}
+
+          {approval.state === "published" ? (
+            <p className="mt-2 text-sm text-success">
+              Yayınlandı ✓{approval.meta?.ig_media_id ? ` (IG: ${approval.meta.ig_media_id})` : ""}
+            </p>
+          ) : null}
+          {approval.state === "failed" && approval.error ? (
+            <p className="mt-2 text-sm text-danger">Yayın hatası: {approval.error}</p>
           ) : null}
 
           {approval.change_note ? (
