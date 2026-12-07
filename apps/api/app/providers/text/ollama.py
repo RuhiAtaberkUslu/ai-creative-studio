@@ -47,14 +47,17 @@ class OllamaTextProvider(TextProvider):
         temperature: float = 0.7,
         max_tokens: int | None = None,
         json_format: bool = False,
+        think: bool | None = None,
     ) -> TextResult:
         if not self.model:
             raise ProviderNotConfigured("Ollama modeli tanımlı değil (OLLAMA_MODEL).")
 
+        effective_think = self.think if think is None else think
+
         # qwen3 gibi modellerde düşünme (thinking) çıktısı ayrı tutulur ve
         # ``/no_think`` yumuşak anahtarıyla yalnızca nihai yanıt alınır.
         user_content = prompt
-        if not self.think and "qwen" in self.model.lower() and "/no_think" not in prompt:
+        if not effective_think and "qwen" in self.model.lower() and "/no_think" not in prompt:
             user_content = f"{prompt} /no_think"
 
         messages: list[dict] = []
@@ -83,7 +86,7 @@ class OllamaTextProvider(TextProvider):
             "stream": False,
             "options": options,
         }
-        if self.think:
+        if effective_think:
             payload["think"] = True
 
         with self._client_ctx() as client:

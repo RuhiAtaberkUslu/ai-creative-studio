@@ -44,6 +44,8 @@ def build_prompt(
         "YALNIZCA verilen tur bilgilerini kullan. Tarih, fiyat, destinasyon, "
         "dahil/hariç gibi gerçekleri ASLA değiştirme, tahmin etme veya uydurma. "
         "Verilmeyen bir bilgi için uydurmak yerine genel ve doğrulanabilir dil kullan. "
+        "Hitap: hedef kitleye göre 'sen' veya 'siz' seç (genç/eğlence/öğrenci → 'sen'; "
+        "premium, aile, 50+ → 'siz'). "
         "Tüm metinler Türkçe olmalıdır. Yanıtı SADECE geçerli JSON olarak ver; "
         "JSON dışında hiçbir açıklama, giriş veya kapanış yazma."
     )
@@ -57,7 +59,8 @@ def build_prompt(
         "- concepts: birbirinden farklı 3 kreatif konsept.\n"
         "- slogans: en az 5 kısa slogan.\n"
         "- ad_copy: kısa/orta/uzun reklam metinleri.\n"
-        "- hashtags: 8-12 uygun, # ile başlayan etiket.\n"
+        "- hashtags: YALNIZCA Reels/reklam içerikleri için 8-12 etiket; normal "
+        "post/afiş için boş liste bırak.\n"
         "- Tüm içerik Türkçe.\n"
         "- Yalnızca JSON döndür."
     )
@@ -98,7 +101,10 @@ def generate_brief(
     provider: TextProvider, *, campaign: Campaign, tour: Tour | None, brand_context: str = ""
 ) -> CampaignBrief:
     system, user = build_prompt(tour, campaign, brand_context=brand_context)
-    result = provider.generate(user, system=system, temperature=0.6, json_format=True)
+    result = provider.generate(
+        user, system=system, temperature=0.6, json_format=True,
+        think=get_settings().brief_think,
+    )
     data = extract_json(result.text)
     try:
         return CampaignBrief.model_validate(data)

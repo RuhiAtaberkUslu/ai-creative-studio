@@ -72,9 +72,14 @@ def select_template(db: Session, project: Project) -> Template:
 
 
 def project_hero(db: Session, storage: StorageBackend, project_id) -> bytes | None:
+    """Projenin en güncel görselini hero olarak kullanır (AI veya yüklenen gerçek foto)."""
     media = db.execute(
         select(MediaFile)
-        .where(MediaFile.project_id == project_id, MediaFile.origin == "ai_generated")
+        .where(
+            MediaFile.project_id == project_id,
+            MediaFile.category == "image",
+            MediaFile.origin.in_(("ai_generated", "uploaded", "original")),
+        )
         .order_by(MediaFile.created_at.desc()).limit(1)
     ).scalars().first()
     return storage.read(media.storage_key) if media else None

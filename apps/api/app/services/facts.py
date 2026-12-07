@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.core.config import get_settings
+
 _CURRENCY = {"TRY": "TRY", "USD": "USD", "EUR": "EUR", "GBP": "GBP"}
 
 
@@ -72,19 +74,28 @@ def _itinerary(value: Any) -> str:
 
 
 def _booking(value: Any) -> str:
-    if not isinstance(value, dict):
-        return str(value or "")
-    parts = []
-    if value.get("phone"):
-        parts.append(f"telefon {value['phone']}")
-    if value.get("whatsapp"):
-        parts.append(f"WhatsApp {value['whatsapp']}")
-    if value.get("deposit"):
-        deposit = str(value["deposit"])
-        parts.append(deposit if "kapora" in deposit.lower() else f"kapora {deposit}")
-    dates = _clean(value.get("departure_dates"))
-    if dates:
-        parts.append("kalkış tarihleri: " + ", ".join(dates))
+    settings = get_settings()
+    parts: list[str] = []
+    if isinstance(value, dict):
+        parts.append(
+            f"telefon {value['phone']}" if value.get("phone") else f"telefon {settings.default_phone}"
+        )
+        if value.get("whatsapp"):
+            parts.append(f"WhatsApp {value['whatsapp']}")
+        if value.get("deposit"):
+            deposit = str(value["deposit"])
+            parts.append(deposit if "kapora" in deposit.lower() else f"kapora {deposit}")
+        dates = _clean(value.get("departure_dates"))
+        if dates:
+            parts.append("kalkış tarihleri: " + ", ".join(dates))
+        cities = _clean(value.get("departure_cities"))
+    else:
+        parts.append(f"telefon {settings.default_phone}")
+        cities = []
+    if not cities:
+        cities = _clean(settings.default_departure_cities.split(","))
+    if cities:
+        parts.append("çıkış şehirleri: " + ", ".join(cities))
     return " | ".join(parts)
 
 

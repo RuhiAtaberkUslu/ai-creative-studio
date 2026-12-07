@@ -81,6 +81,11 @@ class Settings(BaseSettings):
     agent_horizon_days: int = 7       # planlama ufku
     agent_weekly_enabled: bool = False  # haftalık otomatik dry-run planlama
 
+    # --- İçerik/marka varsayılanları (Track 0 kararları) ---
+    default_phone: str = "0850 303 01 60"
+    default_departure_cities: str = "Taşova, Erbaa, Niksar, Tokat"
+    brief_think: bool = True          # brief üretiminde düşünme modu
+
     @property
     def is_development(self) -> bool:
         return self.app_env == "development"

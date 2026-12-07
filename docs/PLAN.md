@@ -120,15 +120,15 @@ ortam/kasada · sağlayıcı seçimi yöneticide · ücretli test yalnızca aç�
 11. **Onaylayıcı:** **Tek kişi** (rol sistemi gerekmiyor).
 12. **Instagram erişimi (P7b):** **Son N gönderi + bio**.
 
-### Track 0 — Kararlardan doğan küçük işler
-| ID | İş | Boyut | Not |
-|---|---|---|---|
-| P0a | Kanonik telefonu varsayılan yap (`0850 303 01 60`) | S | Seed/booking default |
-| P0b | Hitap kuralı: kitleye göre sen/siz (brief + storyboard prompt) | S | “Kitle bazlı otomatik” |
-| P0c | Çıkış şehirleri sabit listesini facts/tur varsayılanı yap | S | Taşova·Erbaa·Niksar·Tokat |
-| P0d | Hashtag kuralı: yalnızca Reels/reklam (brief) | S | Normal içerikte yok |
-| P0e | Brief `think=True` opsiyonu + ölçüm | S | Ollama |
-| P0f | Yüklenen gerçek fotoğrafı hero olarak kullanma (design + agent arşiv) | S–M | “auto” arşiv etiketleri |
+### Track 0 — Kararlardan doğan küçük işler ✅ (TAMAMLANDI)
+| ID | İş | Durum |
+|---|---|---|
+| P0a | Kanonik telefon varsayılanı (`0850 303 01 60`) — facts/design/caption/motion | ✅ |
+| P0b | Hitap kuralı: kitleye göre sen/siz (brief + storyboard prompt) | ✅ |
+| P0c | Çıkış şehirleri sabit listesi (Taşova·Erbaa·Niksar·Tokat) facts’te | ✅ |
+| P0d | Hashtag kuralı: yalnızca Reels/reklam (brief) | ✅ |
+| P0e | Brief `think=True` opsiyonu (Ollama `think` parametresi) | ✅ |
+| P0f | Yüklenen gerçek fotoğrafı hero olarak kullanma (design + agent/motion arşiv) | ✅ |
 
 
 ---

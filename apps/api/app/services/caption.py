@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as _dt
 
+from app.core.config import get_settings
 from app.models.project import Campaign, Tour
 
 _MONTHS = [
@@ -103,8 +104,9 @@ def build_caption(tour: Tour | None, campaign: Campaign) -> str:
         lines.extend(_bullets(tour.exclusions))
 
     contacts = []
-    if booking.get("phone"):
-        contacts.append(f"📞 {booking['phone']}")
+    booking_phone = booking.get("phone") or get_settings().default_phone
+    if booking_phone:
+        contacts.append(f"📞 {booking_phone}")
     if booking.get("whatsapp"):
         contacts.append(f"📱 WhatsApp: {booking['whatsapp']}")
     if contacts:

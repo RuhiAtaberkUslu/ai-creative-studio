@@ -14,6 +14,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.errors import NotFoundError
 from app.models.design import Design
 from app.models.media import MediaFile
@@ -76,7 +77,7 @@ def build_design_data(tour: Tour | None, overrides: dict | None = None) -> dict:
             data["price_label"] = f"{_format_price(tour.price)}₺"
 
         booking = tour.booking_info or {}
-        data["phone"] = booking.get("phone", "")
+        data["phone"] = booking.get("phone") or get_settings().default_phone
         data["whatsapp"] = booking.get("whatsapp", "")
         dates = booking.get("departure_dates") or []
         data["dates"] = [_format_date(d) for d in dates]

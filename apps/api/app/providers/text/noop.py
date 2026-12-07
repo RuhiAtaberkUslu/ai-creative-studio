@@ -18,6 +18,7 @@ class NoopTextProvider(TextProvider):
         temperature: float = 0.7,
         max_tokens: int | None = None,
         json_format: bool = False,
+        think: bool | None = None,
     ) -> TextResult:
         raise ProviderNotConfigured(
             "Metin sağlayıcısı yapılandırılmadı (TEXT_PROVIDER)."

@@ -66,7 +66,8 @@ def build_prompt(
     system = (
         "Sen bir turizm reklam filmi kreatif yönetmenisin. YALNIZCA verilen tur "
         "bilgilerini kullan; gerçekleri uydurma/değiştirme. Tüm ekran metinleri Türkçe "
-        "olmalı. Yanıtı SADECE istenen JSON nesnesi olarak ver."
+        "olmalı. Hitap: hedef kitleye göre 'sen' veya 'siz' seç. Yanıtı SADECE istenen "
+        "JSON nesnesi olarak ver."
     )
     user = (
         "Aşağıdaki turdan 15-30 saniyelik kısa bir tanıtım videosu storyboard'u üret.\n\n"

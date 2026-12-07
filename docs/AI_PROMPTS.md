@@ -37,8 +37,9 @@ amaçlarıyla listeler. Sağlayıcılar:
 
 - **Konum:** `apps/api/app/services/brief.py` → `build_prompt()` (satır ~55)
 - **Çağrı:** `provider.generate(user, system=system, temperature=0.6, json_format=True)` (json_format=True → Ollama `format: "json"`)
-- **Facts:** Tur/kampanya verisi `app/services/facts.py::serialize_facts` ile **düz metin** olarak basılır (Python `repr` yok).
+- **Facts:** Tur/kampanya verisi `app/services/facts.py::serialize_facts` ile **düz metin** olarak basılır (Python `repr` yok). Varsayılan telefon `DEFAULT_PHONE` ve çıkış şehirleri `DEFAULT_DEPARTURE_CITIES` buradan gelir.
 - **Marka bağlamı:** `app/services/brand_memory.py::brand_context` çıktısı (onaylı ses profili + beğeni/ret örnekleri, sınırlı uzunluk) prompt'a eklenir.
+- **Kurallar:** hitap kitleye göre sen/siz (system); hashtag yalnızca Reels/reklam (user). Brief `think=True` (`BRIEF_THINK`).
 - **Amaç:** Tur+kampanya verisinden yapılandırılmış kreatif brief üretir
   (3 konsept, ≥5 slogan, kısa/orta/uzun reklam metni, 8-12 hashtag).
 - **Kullanıldığı yerler:** Brief üretimi ve **Tek-Tıkla Kampanya** (`oneclick.py`).

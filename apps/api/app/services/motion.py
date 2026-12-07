@@ -400,7 +400,11 @@ def create_motion_job(
 def _project_hero(db: Session, storage: StorageBackend, project_id: uuid.UUID) -> bytes | None:
     media = db.execute(
         select(MediaFile)
-        .where(MediaFile.project_id == project_id, MediaFile.origin == "ai_generated")
+        .where(
+            MediaFile.project_id == project_id,
+            MediaFile.category == "image",
+            MediaFile.origin.in_(("ai_generated", "uploaded", "original")),
+        )
         .order_by(MediaFile.created_at.desc()).limit(1)
     ).scalars().first()
     return storage.read(media.storage_key) if media else None
@@ -650,7 +654,7 @@ def run_motion_job(
 
         # Kapanış kartı
         booking = (tour.booking_info or {}) if tour else {}
-        phone = booking.get("phone") or ""
+        phone = booking.get("phone") or get_settings().default_phone
         whatsapp = booking.get("whatsapp") or ""
         scenes.append({
             "media": _outro_image(logo_bytes, "Rezervasyon", phone, whatsapp, width, height, accent),
