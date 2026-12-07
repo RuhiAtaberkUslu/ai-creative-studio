@@ -58,7 +58,7 @@ ortam/kasada · sağlayıcı seçimi yöneticide · ücretli test yalnızca aç�
 | P7a | **Kurulum sihirbazı** (düz dil: işletme, site, Instagram) | M | P1 | ✅ TAMAMLANDI (`/setup`) |
 | P7b | **Otomatik marka çıkarımı** (Instagram + site → ses profili taslağı) | L | P7a, P3 | Erişim kısıtlı; **yedek: Erova seed**; kişi adı yok |
 | P7c | **Erova seed** içe aktarma (marka hafızası yedeği) | S | P3 | ✅ TAMAMLANDI (`POST /setup/seed`) |
-| P7d | Site tarama kapsamı + özet onayı (kabul/düzelt) | M | P7b | |
+| P7d | Çıkarım özeti onayı (kabul/düzelt) — marka sesi editörü | M | P7b | ✅ TAMAMLANDI (Marka sesi editörü: onayla/taslak) |
 
 ### Track 3 — Yayın (P8)
 | ID | İş | Boyut | Bağımlılık | Not |
