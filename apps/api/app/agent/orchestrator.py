@@ -126,7 +126,7 @@ def execute_run(db: Session, run: AgentRun, *, storage=None) -> AgentRun:
         entry: dict = {"index": idx, "kind": kind}
         try:
             if kind in agent_tools.DESIGN_KINDS:
-                fmt_id = agent_tools.format_id_for(task.get("format"))
+                fmt_id = agent_tools.format_id_for(task.get("format"), kind)
                 design, media = render_design(
                     db, storage, template=template, project=project, tour=tour,
                     hero_bytes=hero, logo_bytes=logo, format_id=fmt_id,
@@ -145,6 +145,8 @@ def execute_run(db: Session, run: AgentRun, *, storage=None) -> AgentRun:
                     "design_id": str(design.id), "media_id": str(media.id),
                     "approval_id": str(approval.id), "qc": report.status, "retries": retries,
                 })
+                if kind in agent_tools.REEL_KINDS:
+                    entry["cover"] = True  # 9:16 Reels kapağı (hareketli video ayrı adım)
                 calendar_service.link_design(
                     db, agent_run_id=run.id, task_index=idx,
                     design_id=design.id, approval_id=approval.id, status="in_review",

@@ -24,9 +24,10 @@ from app.storage.base import StorageBackend
 FORMAT_ID = {"4:5": "portrait", "1:1": "square", "9:16": "story", "16:9": "landscape"}
 
 # İcra edilebilen içerik tipleri
-DESIGN_KINDS = {"poster", "story", "ad"}
+DESIGN_KINDS = {"poster", "story", "ad", "reel"}
 CAPTION_KINDS = {"caption"}
-# reel/video şimdilik ertelenir (motion hattı ayrı parça)
+REEL_KINDS = {"reel"}  # 9:16 kapak üretir (hareketli video ayrı adım)
+
 
 TOOL_SPECS: list[dict] = [
     {"name": "render_design", "desc": "Şablondan yazılı tasarım üretir", "cost": "free"},
@@ -35,7 +36,9 @@ TOOL_SPECS: list[dict] = [
 ]
 
 
-def format_id_for(aspect: str | None) -> str:
+def format_id_for(aspect: str | None, kind: str | None = None) -> str:
+    if kind in REEL_KINDS:
+        return "story"  # 9:16
     return FORMAT_ID.get(aspect or "4:5", "portrait")
 
 

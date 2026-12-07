@@ -56,7 +56,7 @@ def test_execute_creates_design_and_approval(session: Session, tmp_path: Path) -
 def test_execute_skips_unsupported_kind(session: Session, tmp_path: Path) -> None:
     _, project, tour = _setup(session)
     run = _run_with_plan(
-        session, project, [{"kind": "reel", "format": "9:16", "tour_id": str(tour.id)}]
+        session, project, [{"kind": "belirsiz", "format": "9:16", "tour_id": str(tour.id)}]
     )
     orchestrator.execute_run(session, run, storage=LocalStorage(tmp_path))
     session.refresh(run)
@@ -64,3 +64,17 @@ def test_execute_skips_unsupported_kind(session: Session, tmp_path: Path) -> Non
     execute_step = next(s for s in run.steps if s["step"] == "execute")
     assert execute_step["results"][0].get("skipped") is True
     assert run.status == "done"  # hiç onay üretilmedi
+
+
+def test_execute_reel_produces_cover(session: Session, tmp_path: Path) -> None:
+    _, project, tour = _setup(session)
+    run = _run_with_plan(
+        session, project, [{"kind": "reel", "format": "9:16", "tour_id": str(tour.id)}]
+    )
+    orchestrator.execute_run(session, run, storage=LocalStorage(tmp_path))
+    session.refresh(run)
+
+    execute_step = next(s for s in run.steps if s["step"] == "execute")
+    result = execute_step["results"][0]
+    assert result.get("cover") is True
+    assert result.get("design_id") and result.get("approval_id")
