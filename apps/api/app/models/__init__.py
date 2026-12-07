@@ -9,6 +9,7 @@ from app.models.agent import AgentRun
 from app.models.approval import Approval, AuditLog, Version
 from app.models.brand import Brand, BrandAsset, BrandGuideline
 from app.models.brand_memory import BrandMemoryItem, BrandVoiceProfile
+from app.models.calendar import CalendarItem
 from app.models.design import Design
 from app.models.export_job import ExportJob
 from app.models.job import AIJob, AIUsage
@@ -30,6 +31,7 @@ __all__ = [
     "BrandGuideline",
     "BrandMemoryItem",
     "BrandVoiceProfile",
+    "CalendarItem",
     "Campaign",
     "Design",
     "ExportJob",

@@ -7,6 +7,7 @@ from app.api.v1 import (
     approvals,
     brand_memory,
     brands,
+    calendar as calendar_api,
     dashboard,
     designs,
     health,
@@ -34,3 +35,4 @@ api_router.include_router(providers.router)
 api_router.include_router(jobs.router)
 api_router.include_router(tenants.router)
 api_router.include_router(agent.router)
+api_router.include_router(calendar_api.router)

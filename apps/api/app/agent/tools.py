@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError
+from app.models.brand import Brand
 from app.models.media import MediaFile
 from app.models.project import Project, Tour
 from app.models.template import Template
@@ -45,6 +46,26 @@ def default_template(db: Session) -> Template:
     if template is None:
         raise NotFoundError("Şablon yok; önce /templates/seed çalıştırın.")
     return template
+
+
+def select_template(db: Session, project: Project) -> Template:
+    """Akıllı şablon seçimi: markaya özel → marka adı eşleşmesi → ilk şablon.
+
+    Rastgele değil; gerçek eşleşmeye dayanır (ör. 'Erova' → 'Erova Kırmızı')."""
+    if project.brand_id:
+        specific = db.execute(
+            select(Template).where(Template.brand_id == project.brand_id)
+            .order_by(Template.created_at.asc())
+        ).scalars().first()
+        if specific is not None:
+            return specific
+        brand = db.get(Brand, project.brand_id)
+        tokens = {w.lower() for w in (brand.name or "").split() if len(w) >= 3} if brand else set()
+        if tokens:
+            for template in db.execute(select(Template)).scalars().all():
+                if tokens & {w.lower() for w in template.name.split()}:
+                    return template
+    return default_template(db)
 
 
 def project_hero(db: Session, storage: StorageBackend, project_id) -> bytes | None:

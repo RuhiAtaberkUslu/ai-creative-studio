@@ -9,6 +9,7 @@ const GROUPS: Group[] = [
     label: "İçerik",
     items: [
       { name: "İçerik Stüdyosu", href: "/content" },
+      { name: "Takvim", href: "/calendar" },
       { name: "Onaylar", href: "/approvals" },
     ],
   },

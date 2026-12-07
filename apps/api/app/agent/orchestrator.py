@@ -19,6 +19,7 @@ from app.models.project import Project, Tour
 from app.providers import text_provider_from_settings
 from app.services.approval import submit_for_approval
 from app.services.brand_memory import brand_context as build_brand_context
+from app.services import calendar as calendar_service
 from app.services.design import render_design
 from app.services.qc import evaluate_design
 from app.services.tenant import default_tenant_id, provider_settings_for_project, tenant_id_for_project
@@ -90,6 +91,8 @@ def plan_run(
         run.steps = (run.steps or []) + [
             {"step": "plan", "status": "ok", "tasks": len(plan_obj.tasks), "provider": provider.name}
         ]
+        # Takvimi kendini doldur: plan görevleri takvim öğelerine dönüşür.
+        calendar_service.materialize_from_run(db, run)
     except Exception as exc:  # noqa: BLE001 - çalışma kaydına yaz
         run.status = "failed"
         run.error = str(exc)[:500]
@@ -112,7 +115,7 @@ def execute_run(db: Session, run: AgentRun, *, storage=None) -> AgentRun:
         db.refresh(run)
         return run
 
-    template = agent_tools.default_template(db)
+    template = agent_tools.select_template(db, project)
     hero = agent_tools.project_hero(db, storage, project.id)
     logo = agent_tools.brand_logo(db, storage, project)
 
@@ -142,6 +145,10 @@ def execute_run(db: Session, run: AgentRun, *, storage=None) -> AgentRun:
                     "design_id": str(design.id), "media_id": str(media.id),
                     "approval_id": str(approval.id), "qc": report.status, "retries": retries,
                 })
+                calendar_service.link_design(
+                    db, agent_run_id=run.id, task_index=idx,
+                    design_id=design.id, approval_id=approval.id, status="in_review",
+                )
             elif kind in agent_tools.CAPTION_KINDS:
                 entry["caption"] = agent_tools.caption_for_tour(tour)
             else:
