@@ -81,6 +81,17 @@ def subject_label(db: Session, subject_type: str, subject_id: uuid.UUID) -> str 
     return None
 
 
+def subject_media_id(db: Session, subject_type: str, subject_id: uuid.UUID) -> uuid.UUID | None:
+    """Onay görseli için medya id'si (tasarım/video)."""
+    if subject_type == "design":
+        design = db.get(Design, subject_id)
+        return design.media_file_id if design is not None else None
+    if subject_type == "video":
+        video = db.get(Video, subject_id)
+        return video.output_file_id if video is not None else None
+    return None
+
+
 def submit_for_approval(
     db: Session, *, subject_type: str, subject_id: uuid.UUID
 ) -> Approval:

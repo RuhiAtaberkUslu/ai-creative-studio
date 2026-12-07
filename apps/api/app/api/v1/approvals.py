@@ -26,6 +26,9 @@ def _to_read(db: Session, approval) -> ApprovalRead:
     read.subject_label = approval_service.subject_label(
         db, approval.subject_type, approval.subject_id
     )
+    read.subject_media_id = approval_service.subject_media_id(
+        db, approval.subject_type, approval.subject_id
+    )
     return read
 
 

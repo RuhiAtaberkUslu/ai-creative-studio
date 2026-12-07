@@ -48,3 +48,4 @@ class ApprovalRead(BaseModel):
     decided_at: datetime | None = None
     created_at: datetime
     subject_label: str | None = None
+    subject_media_id: uuid.UUID | None = None

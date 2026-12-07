@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { ApprovalActions } from "@/components/approval-actions";
 import { StudioSidebar } from "@/components/studio-sidebar";
-import { serverGet } from "@/lib/api";
+import { mediaContentUrl, serverGet } from "@/lib/api";
 
 type Approval = {
   id: string;
@@ -12,6 +12,7 @@ type Approval = {
   status: string;
   state: string;
   subject_label: string | null;
+  subject_media_id: string | null;
   comment: string | null;
   change_note: string | null;
   created_at: string;
@@ -40,36 +41,60 @@ function ApprovalCard({ approval }: { approval: Approval }) {
 
   return (
     <div className="rounded-xl border border-border bg-surface p-4">
-      <div className="flex items-center justify-between">
-        <div className="min-w-0">
-          {href ? (
-            <Link href={href} className="truncate font-medium hover:underline">
-              {approval.subject_label ?? approval.subject_type}
+      <div className="flex items-start gap-3">
+        {approval.subject_media_id ? (
+          href ? (
+            <Link href={href} className="shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={mediaContentUrl(approval.subject_media_id)}
+                alt="İçerik"
+                className="h-20 w-16 rounded-lg border border-border object-cover"
+              />
             </Link>
           ) : (
-            <span className="truncate font-medium">
-              {approval.subject_label ?? approval.subject_type}
-            </span>
-          )}
-          <p className="text-xs text-muted">
-            {approval.subject_type} ·{" "}
-            {new Date(approval.created_at).toLocaleString("tr-TR")}
-          </p>
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={mediaContentUrl(approval.subject_media_id)}
+              alt="İçerik"
+              className="h-20 w-16 shrink-0 rounded-lg border border-border object-cover"
+            />
+          )
+        ) : null}
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between">
+            <div className="min-w-0">
+              {href ? (
+                <Link href={href} className="truncate font-medium hover:underline">
+                  {approval.subject_label ?? approval.subject_type}
+                </Link>
+              ) : (
+                <span className="truncate font-medium">
+                  {approval.subject_label ?? approval.subject_type}
+                </span>
+              )}
+              <p className="text-xs text-muted">
+                {approval.subject_type} ·{" "}
+                {new Date(approval.created_at).toLocaleString("tr-TR")}
+              </p>
+            </div>
+            <span className={`text-sm ${state.className}`}>{state.label}</span>
+          </div>
+
+          {OPEN_STATES.has(approval.state) ? (
+            <div className="mt-3">
+              <ApprovalActions approvalId={approval.id} state={approval.state} />
+            </div>
+          ) : null}
+
+          {approval.change_note ? (
+            <p className="mt-2 text-sm text-danger">Değişiklik notu: {approval.change_note}</p>
+          ) : approval.comment ? (
+            <p className="mt-2 text-sm text-muted">Not: {approval.comment}</p>
+          ) : null}
         </div>
-        <span className={`text-sm ${state.className}`}>{state.label}</span>
       </div>
-
-      {OPEN_STATES.has(approval.state) ? (
-        <div className="mt-3">
-          <ApprovalActions approvalId={approval.id} state={approval.state} />
-        </div>
-      ) : null}
-
-      {approval.change_note ? (
-        <p className="mt-2 text-sm text-danger">Değişiklik notu: {approval.change_note}</p>
-      ) : approval.comment ? (
-        <p className="mt-2 text-sm text-muted">Not: {approval.comment}</p>
-      ) : null}
     </div>
   );
 }
