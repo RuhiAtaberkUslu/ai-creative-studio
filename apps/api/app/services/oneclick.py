@@ -25,6 +25,7 @@ from app.providers import (
     text_provider_from_settings,
 )
 from app.services import brand as brand_service
+from app.services.brand_memory import brand_context as build_brand_context
 from app.services import caption as caption_service
 from app.services.audit import record_audit
 from app.services.brief import generate_brief
@@ -138,7 +139,10 @@ def run_one_click_job(
         mark_running(db, job, "Kampanya brief'i oluşturuluyor", 10)
         db.commit()
         brief = generate_brief(
-            text_provider or text_provider_from_settings(provider_cfg), campaign=campaign, tour=tour
+            text_provider or text_provider_from_settings(provider_cfg),
+            campaign=campaign,
+            tour=tour,
+            brand_context=build_brand_context(db, project.brand_id),
         )
         campaign.brief = brief.model_dump(mode="json")
         campaign.status = "review"

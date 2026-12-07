@@ -22,6 +22,7 @@ from app.schemas.brief import CampaignBrief
 from app.schemas.storyboard import Storyboard
 from app.services.audit import record_audit
 from app.services.brief import extract_json
+from app.services.brand_memory import brand_context as build_brand_context
 from app.services.facts import serialize_facts
 from app.services.jobs import mark_failed, mark_running, mark_succeeded
 from app.services.tenant import default_tenant_id, provider_settings_for_project
@@ -38,7 +39,8 @@ def _facts(tour: Tour | None, campaign: Campaign | None, brief: CampaignBrief | 
 
 
 def build_prompt(
-    tour: Tour | None, campaign: Campaign | None, brief: CampaignBrief | None
+    tour: Tour | None, campaign: Campaign | None, brief: CampaignBrief | None,
+    brand_context: str = "",
 ) -> tuple[str, str]:
     example = json.dumps(
         {
@@ -69,6 +71,7 @@ def build_prompt(
     user = (
         "Aşağıdaki turdan 15-30 saniyelik kısa bir tanıtım videosu storyboard'u üret.\n\n"
         f"TUR BİLGİLERİ:\n{_facts(tour, campaign, brief)}\n\n"
+        f"{brand_context + chr(10) + chr(10) if brand_context else ''}"
         "ÇIKTI ŞEKLİ (TAM olarak bu yapıda, tek bir JSON nesnesi):\n"
         f"{example}\n\n"
         "Kurallar:\n"
@@ -97,8 +100,9 @@ def generate_storyboard(
     tour: Tour | None,
     campaign: Campaign | None,
     brief: CampaignBrief | None,
+    brand_context: str = "",
 ) -> Storyboard:
-    system, user = build_prompt(tour, campaign, brief)
+    system, user = build_prompt(tour, campaign, brief, brand_context=brand_context)
     result = provider.generate(user, system=system, temperature=0.7, json_format=True)
     data = extract_json(result.text)
     try:
@@ -170,6 +174,7 @@ def run_storyboard_job(
     try:
         mark_running(db, job, "Storyboard oluşturuluyor", 40)
         db.commit()
+        context = build_brand_context(db, project.brand_id)
         story = generate_storyboard(
             provider or text_provider_from_settings(
                 provider_settings_for_project(db, project.id)
@@ -177,6 +182,7 @@ def run_storyboard_job(
             tour=tour,
             campaign=campaign,
             brief=brief,
+            brand_context=context,
         )
         total_ms = sum(scene.duration_seconds for scene in story.scenes) * 1000
         video = Video(

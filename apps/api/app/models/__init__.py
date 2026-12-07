@@ -7,6 +7,7 @@ gerekir.
 from app.db.base import Base
 from app.models.approval import Approval, AuditLog, Version
 from app.models.brand import Brand, BrandAsset, BrandGuideline
+from app.models.brand_memory import BrandMemoryItem, BrandVoiceProfile
 from app.models.design import Design
 from app.models.export_job import ExportJob
 from app.models.job import AIJob, AIUsage
@@ -25,6 +26,8 @@ __all__ = [
     "Brand",
     "BrandAsset",
     "BrandGuideline",
+    "BrandMemoryItem",
+    "BrandVoiceProfile",
     "Campaign",
     "Design",
     "ExportJob",

@@ -17,10 +17,11 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.errors import AppError, NotFoundError
 from app.models.job import AIJob
-from app.models.project import Campaign, Tour
+from app.models.project import Campaign, Project, Tour
 from app.providers import TextProvider, text_provider_from_settings
 from app.schemas.brief import CampaignBrief
 from app.services.audit import record_audit
+from app.services.brand_memory import brand_context as build_brand_context
 from app.services.facts import serialize_facts
 from app.services.jobs import mark_failed, mark_running, mark_succeeded
 from app.services.tenant import default_tenant_id, provider_settings_for_project
@@ -31,9 +32,12 @@ def _facts_block(tour: Tour | None, campaign: Campaign) -> str:
     return serialize_facts(tour, campaign)
 
 
-def build_prompt(tour: Tour | None, campaign: Campaign) -> tuple[str, str]:
+def build_prompt(
+    tour: Tour | None, campaign: Campaign, brand_context: str = ""
+) -> tuple[str, str]:
     facts = _facts_block(tour, campaign)
     schema = json.dumps(CampaignBrief.model_json_schema(), ensure_ascii=False)
+    brand_block = f"{brand_context}\n\n" if brand_context else ""
 
     system = (
         "Sen bir turizm reklamcılığı kreatif direktörüsün. "
@@ -47,6 +51,7 @@ def build_prompt(tour: Tour | None, campaign: Campaign) -> tuple[str, str]:
     user = (
         "Aşağıdaki tur bilgilerinden yapılandırılmış bir kampanya brief'i oluştur.\n\n"
         f"TUR BİLGİLERİ:\n{facts}\n\n"
+        f"{brand_block}"
         f"İstenen JSON şeması:\n{schema}\n\n"
         "Kurallar:\n"
         "- concepts: birbirinden farklı 3 kreatif konsept.\n"
@@ -90,9 +95,9 @@ def extract_json(text: str) -> dict:
 
 
 def generate_brief(
-    provider: TextProvider, *, campaign: Campaign, tour: Tour | None
+    provider: TextProvider, *, campaign: Campaign, tour: Tour | None, brand_context: str = ""
 ) -> CampaignBrief:
-    system, user = build_prompt(tour, campaign)
+    system, user = build_prompt(tour, campaign, brand_context=brand_context)
     result = provider.generate(user, system=system, temperature=0.6, json_format=True)
     data = extract_json(result.text)
     try:
@@ -150,6 +155,8 @@ def run_brief_job(
         return job
 
     tour = db.get(Tour, campaign.tour_id) if campaign.tour_id else None
+    project = db.get(Project, campaign.project_id) if campaign.project_id else None
+    context = build_brand_context(db, project.brand_id if project else None)
 
     try:
         _mark_running(db, job, "Brief oluşturuluyor", 40)
@@ -158,7 +165,9 @@ def run_brief_job(
         active_provider = provider or text_provider_from_settings(
             provider_settings_for_project(db, campaign.project_id)
         )
-        brief = generate_brief(active_provider, campaign=campaign, tour=tour)
+        brief = generate_brief(
+            active_provider, campaign=campaign, tour=tour, brand_context=context
+        )
 
         campaign.brief = brief.model_dump(mode="json")
         campaign.status = "review"

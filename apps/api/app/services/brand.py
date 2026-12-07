@@ -13,6 +13,7 @@ from app.models.brand import Brand, BrandAsset, BrandGuideline
 from app.models.enums import BrandAssetKind
 from app.schemas.brand import BrandCreate, BrandGuidelineUpdate, BrandUpdate
 from app.services.audit import record_audit
+from app.services.brand_memory import ensure_seed_profile
 from app.services.media import save_upload
 from app.services.tenant import default_tenant_id
 from app.storage.base import StorageBackend
@@ -69,6 +70,8 @@ def create_brand(db: Session, data: BrandCreate) -> Brand:
     )
     db.commit()
     db.refresh(brand)
+    # Ses profili (boş taslak) marka ile birlikte doğar; P7 çıkarımı doldurur.
+    ensure_seed_profile(db, brand.id, tenant_id=brand.tenant_id)
     return brand
 
 

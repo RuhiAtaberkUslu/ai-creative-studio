@@ -38,6 +38,7 @@ amaçlarıyla listeler. Sağlayıcılar:
 - **Konum:** `apps/api/app/services/brief.py` → `build_prompt()` (satır ~55)
 - **Çağrı:** `provider.generate(user, system=system, temperature=0.6, json_format=True)` (json_format=True → Ollama `format: "json"`)
 - **Facts:** Tur/kampanya verisi `app/services/facts.py::serialize_facts` ile **düz metin** olarak basılır (Python `repr` yok).
+- **Marka bağlamı:** `app/services/brand_memory.py::brand_context` çıktısı (onaylı ses profili + beğeni/ret örnekleri, sınırlı uzunluk) prompt'a eklenir.
 - **Amaç:** Tur+kampanya verisinden yapılandırılmış kreatif brief üretir
   (3 konsept, ≥5 slogan, kısa/orta/uzun reklam metni, 8-12 hashtag).
 - **Kullanıldığı yerler:** Brief üretimi ve **Tek-Tıkla Kampanya** (`oneclick.py`).
@@ -73,6 +74,7 @@ Kurallar:
 - **Konum:** `apps/api/app/services/storyboard.py` → `build_prompt()` (satır ~55)
 - **Çağrı:** `provider.generate(user, system=system, temperature=0.7, json_format=True)` (Ollama `format: "json"`)
 - **Facts:** `app/services/facts.py::serialize_facts` (düz metin).
+- **Marka bağlamı:** `app/services/brand_memory.py::brand_context` (onaylı ses profili + beğeni/ret) prompt'a eklenir.
 - **Amaç:** Turdan sahne sahne video planı çıkarır (hook/info/cta; 5-8 sahne),
   her sahne için ekran metni + fotoğrafik `image_prompt` üretir. Çıktı `Storyboard`
   şemasına valide edilir.
