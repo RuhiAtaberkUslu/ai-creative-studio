@@ -84,7 +84,6 @@ class ImageProvider(ABC):
 
 class VideoProvider(ABC):
     name: str
-
     @abstractmethod
     def generate(
         self,
@@ -101,3 +100,14 @@ class VideoProvider(ABC):
     @abstractmethod
     def health(self) -> ProviderHealth:
         """Sağlayıcının yapılandırma ve erişilebilirlik durumunu döndürür."""
+
+
+class VisionProvider(ABC):
+    """Görseli betimleyen (görü) sağlayıcı — marka referans analizi için."""
+
+    name: str
+
+    @abstractmethod
+    def describe(self, image_bytes: bytes, *, prompt: str | None = None) -> str:
+        """Görseli kısa metinle betimler. Yapılandırma yoksa
+        ``ProviderNotConfigured`` fırlatır."""

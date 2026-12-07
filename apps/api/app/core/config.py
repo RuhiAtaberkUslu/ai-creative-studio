@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     ollama_num_ctx: int = 8192
     ollama_top_p: float = 0.9
     ollama_top_k: int = 40
+    ollama_vision_model: str = "qwen2.5vl:7b"  # marka referans görselleri için görü modeli (boş = kapalı)
 
     # Yerel ComfyUI (görsel üretimi)
     comfyui_enabled: bool = True

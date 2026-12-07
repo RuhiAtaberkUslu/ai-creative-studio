@@ -17,10 +17,13 @@ from app.models.brand import Brand
 from app.schemas.brand_memory import (
     BrandMemoryItemCreate,
     BrandMemoryItemRead,
+    BrandReferencesRequest,
     VoiceProfileRead,
     VoiceProfileUpdate,
 )
+from app.services import brand_extract as extract_service
 from app.services import brand_memory as memory_service
+from app.tasks.brand_extract import run_brand_extract_task
 
 router = APIRouter(prefix="/brands", tags=["brand-memory"])
 
@@ -82,3 +85,16 @@ def update_voice(
         status=data.status,
     )
     return VoiceProfileRead.model_validate(profile)
+
+
+@router.post("/{brand_id}/references", status_code=202)
+def extract_from_references(
+    brand_id: uuid.UUID, data: BrandReferencesRequest, db: Session = Depends(get_db)
+) -> dict:
+    """Yüklenen referans tasarımlardan marka kimliği çıkarır (iş kuyruğu)."""
+    _require_brand(db, brand_id)
+    job = extract_service.create_brand_extract_job(
+        db, brand_id=brand_id, media_ids=data.media_ids
+    )
+    run_brand_extract_task.delay(str(job.id))
+    return {"job_id": str(job.id), "status": job.status}

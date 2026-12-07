@@ -15,10 +15,12 @@ from app.providers.base import (
     TextResult,
     VideoProvider,
     VideoResult,
+    VisionProvider,
 )
 from app.providers.image import ComfyUIImageProvider, NoopImageProvider
 from app.providers.text import NoopTextProvider, OllamaTextProvider, OpenRouterTextProvider
 from app.providers.video import NoopVideoProvider, OpenRouterVideoProvider
+from app.providers.vision import NoopVisionProvider, OllamaVisionProvider
 
 __all__ = [
     "ImageProvider",
@@ -28,9 +30,11 @@ __all__ = [
     "TextResult",
     "VideoProvider",
     "VideoResult",
+    "VisionProvider",
     "get_image_provider",
     "get_text_provider",
     "get_video_provider",
+    "get_vision_provider",
     "text_provider_from_settings",
     "image_provider_from_settings",
 ]
@@ -99,3 +103,14 @@ def get_video_provider() -> VideoProvider:
         )
     # Kapalı / anahtar yoksa: sahte video üretilmez.
     return NoopVideoProvider()
+
+
+@lru_cache
+def get_vision_provider() -> VisionProvider:
+    settings = get_settings()
+    if settings.ollama_vision_model:
+        return OllamaVisionProvider(
+            base_url=settings.ollama_base_url,
+            model=settings.ollama_vision_model,
+        )
+    return NoopVisionProvider()

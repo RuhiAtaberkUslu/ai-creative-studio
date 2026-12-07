@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { AssetManager, type BrandAsset } from "@/components/asset-manager";
+import { BrandReferenceExtractor } from "@/components/brand-reference-extractor";
 import {
   GuidelineEditor,
   type Guideline,
@@ -48,6 +49,7 @@ async function BrandDetail({ id }: { id: string }) {
         </p>
       </header>
 
+      <BrandReferenceExtractor brandId={brand.id} />
       <GuidelineEditor brandId={brand.id} initial={guideline} />
       <AssetManager brandId={brand.id} assets={assets} />
     </div>

@@ -18,6 +18,7 @@ celery_app = Celery(
     include=[
         "app.tasks.health",
         "app.tasks.agent",
+        "app.tasks.brand_extract",
         "app.tasks.brief",
         "app.tasks.imagegen",
         "app.tasks.oneclick",

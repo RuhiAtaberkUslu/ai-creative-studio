@@ -37,6 +37,10 @@ class VoiceProfileUpdate(BaseModel):
     status: str | None = Field(default=None, pattern="^(draft|approved)$")
 
 
+class BrandReferencesRequest(BaseModel):
+    media_ids: list[uuid.UUID] = Field(min_length=1)
+
+
 class VoiceProfileRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
