@@ -5,6 +5,7 @@ gerekir.
 """
 
 from app.db.base import Base
+from app.models.agent import AgentRun
 from app.models.approval import Approval, AuditLog, Version
 from app.models.brand import Brand, BrandAsset, BrandGuideline
 from app.models.brand_memory import BrandMemoryItem, BrandVoiceProfile
@@ -19,6 +20,7 @@ from app.models.video import Video
 
 __all__ = [
     "Base",
+    "AgentRun",
     "AIJob",
     "AIUsage",
     "Approval",

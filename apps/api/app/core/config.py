@@ -76,6 +76,11 @@ class Settings(BaseSettings):
     # --- Maliyet takibi ---
     cost_tracking_enabled: bool = True
 
+    # --- Agent (orkestratör) ---
+    agent_max_items: int = 6          # plan başına en fazla görev
+    agent_horizon_days: int = 7       # planlama ufku
+    agent_weekly_enabled: bool = False  # haftalık otomatik dry-run planlama
+
     @property
     def is_development(self) -> bool:
         return self.app_env == "development"

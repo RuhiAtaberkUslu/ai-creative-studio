@@ -5,6 +5,7 @@ Uzun süren medya/AI işleri burada tanımlanır. İlk modülde yalnızca altyap
 """
 
 from celery import Celery
+from celery.schedules import crontab
 
 from app.core.config import get_settings
 
@@ -16,6 +17,7 @@ celery_app = Celery(
     backend=settings.celery_result_backend,
     include=[
         "app.tasks.health",
+        "app.tasks.agent",
         "app.tasks.brief",
         "app.tasks.imagegen",
         "app.tasks.oneclick",
@@ -34,4 +36,12 @@ celery_app.conf.update(
     task_acks_late=True,
     worker_prefetch_multiplier=1,
     result_expires=60 * 60 * 24,
+    beat_schedule={
+        # Haftalık dry-run planlama (Pazartesi 09:00). Yalnızca
+        # AGENT_WEEKLY_ENABLED=true ise iş yapar (görev başında kontrol eder).
+        "agent-weekly-planning": {
+            "task": "app.tasks.agent.weekly_planning",
+            "schedule": crontab(hour=9, minute=0, day_of_week=1),  # Pazartesi 09:00
+        },
+    },
 )
