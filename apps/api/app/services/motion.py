@@ -206,24 +206,69 @@ def _outro_image(
     width: int,
     height: int,
     accent: tuple[int, int, int],
+    brand_name: str = "",
 ) -> bytes:
-    """Markalı kapanış kartı: logo + 'Rezervasyon' + telefon + WhatsApp + aksan çizgisi."""
+    """Markalı kapanış kartı — dengeli, çerçeveli, dokulu."""
     base = _dark_card(width, height, accent)
     draw = ImageDraw.Draw(base)
     cx = width // 2
-    y = int(height * 0.30)
-    if logo_bytes:
-        y = _paste_logo(base, logo_bytes, int(height * 0.12), y) + int(height * 0.04)
 
+    # Hafif diyagonal doku
+    texture = (18, 16, 20)
+    step = int(width * 0.06)
+    for i in range(-height, width + height, step):
+        draw.line([(i, 0), (i + height, height)], fill=texture, width=1)
+
+    # İnce aksan çerçevesi (içeride)
+    margin = int(width * 0.075)
+    draw.rectangle(
+        [margin, margin, width - margin, height - margin],
+        outline=accent, width=max(2, int(width * 0.003)),
+    )
+
+    logo_h = int(height * 0.11) if logo_bytes else 0
+    kfont = _font(int(width * 0.055), False, "script")
+    pfont = _font(int(width * 0.088), True, "display")
+    wfont = _font(int(width * 0.032), False, "body")
+    bfont = _font(int(width * 0.026), True, "display")
+    bar_h = max(6, int(width * 0.007))
+    bar_w = int(width * 0.22)
+
+    def th(text: str, font) -> int:
+        box = draw.textbbox((0, 0), text, font=font)
+        return box[3] - box[1]
+
+    g1 = int(height * 0.035)
+    g2 = int(height * 0.018)
+    g3 = int(height * 0.030)
+    g4 = int(height * 0.030)
+    g5 = int(height * 0.060)
+    total = 0
+    if logo_bytes:
+        total += logo_h + g1
     if kicker:
-        y += _center(draw, cx, y, kicker, _font(int(width * 0.055), False, "script"), accent) + int(height * 0.03)
+        total += th(kicker, kfont) + g2
     if phone:
-        y += _center(draw, cx, y, phone, _font(int(width * 0.075), True, "display"), (255, 255, 255)) + int(height * 0.012)
-    bar_w = int(width * 0.20)
-    draw.rectangle([cx - bar_w // 2, y, cx + bar_w // 2, y + max(5, int(width * 0.006))], fill=accent)
-    y += int(height * 0.03)
+        total += th(phone, pfont) + g3
+    total += bar_h + g4
     if whatsapp:
-        _center(draw, cx, y, f"WhatsApp  {whatsapp}", _font(int(width * 0.032), False, "body"), (225, 230, 238), shadow=False)
+        total += th(f"WhatsApp  {whatsapp}", wfont) + g5
+    if brand_name:
+        total += th(brand_name, bfont)
+    y = max(margin, (height - total) // 2)
+
+    if logo_bytes:
+        y = _paste_logo(base, logo_bytes, logo_h, y) + g1
+    if kicker:
+        y += _center(draw, cx, y, kicker, kfont, accent) + g2
+    if phone:
+        y += _center(draw, cx, y, phone, pfont, (255, 255, 255)) + g3
+    draw.rectangle([cx - bar_w // 2, y, cx + bar_w // 2, y + bar_h], fill=accent)
+    y += bar_h + g4
+    if whatsapp:
+        y += _center(draw, cx, y, f"WhatsApp  {whatsapp}", wfont, (228, 233, 240), shadow=False) + g5
+    if brand_name:
+        _center(draw, cx, y, brand_name, bfont, (150, 152, 160), shadow=False)
 
     buffer = io.BytesIO()
     base.save(buffer, format="PNG")
@@ -657,7 +702,7 @@ def run_motion_job(
         phone = booking.get("phone") or get_settings().default_phone
         whatsapp = booking.get("whatsapp") or ""
         scenes.append({
-            "media": _outro_image(logo_bytes, "Rezervasyon", phone, whatsapp, width, height, accent),
+            "media": _outro_image(logo_bytes, "Rezervasyon", phone, whatsapp, width, height, accent, brand_name),
             "kind": "image", "duration": 3.0,
             "zoom_speed": 0.0016, "transition": "fadeblack", "accent_hex": accent_hex,
         })
