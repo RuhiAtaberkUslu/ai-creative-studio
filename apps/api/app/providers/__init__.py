@@ -36,6 +36,7 @@ __all__ = [
     "get_video_provider",
     "get_vision_provider",
     "text_provider_from_settings",
+    "text_provider_for_brain",
     "image_provider_from_settings",
 ]
 
@@ -71,6 +72,22 @@ def text_provider_from_settings(provider_settings: dict | None = None) -> TextPr
 @lru_cache
 def get_text_provider() -> TextProvider:
     return text_provider_from_settings(None)
+
+
+def text_provider_for_brain(provider_settings: dict | None = None) -> TextProvider:
+    """Akıl gerektiren metin işleri (sohbet, plan, brief, storyboard) için sağlayıcı.
+
+    ``CHAT_PROVIDER=openrouter`` ise güçlü bulut modeli; değilse yerel seçim.
+    Görsel/video üretimi bundan etkilenmez (yerelde kalır).
+    """
+    settings = get_settings()
+    if settings.chat_provider.lower() == "openrouter":
+        return OpenRouterTextProvider(
+            base_url=settings.openrouter_base_url,
+            api_key=settings.openrouter_api_key,
+            model=settings.chat_model or settings.openrouter_text_model,
+        )
+    return text_provider_from_settings(provider_settings)
 
 
 def image_provider_from_settings(provider_settings: dict | None = None) -> ImageProvider:

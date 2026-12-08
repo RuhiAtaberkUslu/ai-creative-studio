@@ -858,6 +858,142 @@ def publish_approval(db: Session, project_id: uuid.UUID | None, args: dict) -> d
     return {"summary": f"Yayınlanamadı: {result.error or result.state}", "card": None}
 
 
+def publish_approval(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.services import approval as approval_service
+    from app.services import publishing
+
+    approval = approval_service.get_or_404(db, uuid.UUID(str(args.get("approval_id"))))
+    result = publishing.publish_approval(db, approval)
+    if result.state == "published":
+        return {"summary": "İçerik yayınlandı.", "card": None}
+    return {"summary": f"Yayınlanamadı: {result.error or result.state}", "card": None}
+
+
+def meeting_agenda(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    """Haftalık toplantı gündemi: durum + özel günler + turlar + öneriler (gerçek veriden)."""
+    if not project_id:
+        return {"summary": "Proje seçili değil.", "card": None}
+    days = int(args.get("days") or 30)
+    signals = perception.perceive(db, project_id)
+    perf = signals.get("performance") or {}
+    cal = signals.get("calendar") or {}
+    tours = signals.get("tours") or []
+    pending = _pending_approvals(db, project_id)
+    hol = holidays_service.upcoming(days=days)
+
+    status = {
+        "planned": cal.get("upcoming_count", 0),
+        "empty_days": len(cal.get("empty_days", []) or []),
+        "published": perf.get("published", 0),
+        "interactions": perf.get("total_interactions", 0),
+        "pending": len(pending),
+    }
+    suggestions: list[str] = []
+    if status["empty_days"]:
+        suggestions.append(f"{status['empty_days']} boş gün var; story/gönderi ile doldurulabilir.")
+    if hol:
+        first = hol[0]
+        suggestions.append(f"Yaklaşan: {first['date']} {first['name']} — temalı içerik fırsatı.")
+    upcoming_tours = [t for t in tours if t.get("start_date")]
+    if upcoming_tours:
+        t0 = upcoming_tours[0]
+        suggestions.append(f"Yaklaşan tur: {t0['name']} — tanıtım içeriği hazırlanabilir.")
+    if status["published"] == 0:
+        suggestions.append("Henüz yayın verisi yok; bu hafta ölçüm için içerik yayınlanabilir.")
+    if status["pending"]:
+        suggestions.append(f"{status['pending']} içerik onay bekliyor; toplantıda karara bağlanabilir.")
+    if not suggestions:
+        suggestions.append("Durum dengeli; rutin haftalık plan yeterli.")
+
+    card = {
+        "type": "meeting",
+        "status": status,
+        "holidays": hol[:8],
+        "tours": [
+            {"name": t["name"], "destination": t.get("destination"), "start_date": t.get("start_date")}
+            for t in tours[:5]
+        ],
+        "suggestions": suggestions,
+    }
+    summary = (
+        f"Gündem hazır: {status['planned']} planlı, {status['empty_days']} boş gün, "
+        f"{status['pending']} onay bekleyen, {len(hol)} özel gün."
+    )
+    return {"summary": summary, "data": card, "card": card}
+
+
+def meeting_notes(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    """Toplantıda alınan kararları marka hafızasına ve strateji notlarına işler."""
+    from app.models.project import Project
+    from app.services import strategy as strategy_service
+    from app.services.brand_memory import add_memory_item
+
+    project = db.get(Project, project_id) if project_id else None
+    if project is None:
+        return {"summary": "Proje yok.", "card": None}
+    decisions = args.get("decisions") or []
+    if isinstance(decisions, str):
+        decisions = [decisions]
+    decisions = [str(d).strip() for d in decisions if str(d).strip()]
+    summary = str(args.get("summary") or "").strip()
+    if project.brand_id:
+        for d in decisions:
+            add_memory_item(
+                db, brand_id=project.brand_id, kind="guideline", text=d,
+                source="meeting", tenant_id=project.tenant_id,
+            )
+        if summary:
+            add_memory_item(
+                db, brand_id=project.brand_id, kind="insight", text=summary,
+                source="meeting", tenant_id=project.tenant_id,
+            )
+    if project_id:
+        existing = strategy_service.get_strategy(db, project_id)
+        note = summary or ("; ".join(decisions))
+        if note:
+            strategy_service.update_strategy(
+                db, project_id, notes=((existing.notes + "\n") if existing and existing.notes else "") + note
+            )
+    return {
+        "summary": f"{len(decisions)} karar hafızaya işlendi.",
+        "data": {"decisions": decisions},
+        "card": {"type": "notes", "title": "Toplantı kararları", "items": decisions} if decisions else None,
+    }
+
+
+def briefing(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    """Müşteriye sunulacak kısa, teknik olmayan haftalık briefing metni (gerçek veriden)."""
+    if not project_id:
+        return {"summary": "Proje seçili değil.", "card": None}
+    days = int(args.get("days") or 14)
+    signals = perception.perceive(db, project_id)
+    perf = signals.get("performance") or {}
+    cal = signals.get("calendar") or {}
+    tours = signals.get("tours") or []
+    pending = _pending_approvals(db, project_id)
+    hol = holidays_service.upcoming(days=days)
+
+    lines = [
+        "Erova — Haftalık Durum ve Plan",
+        f"• Yayınlanan: {perf.get('published', 0)} içerik, toplam {perf.get('total_interactions', 0)} etkileşim.",
+        f"• Takvim: önümüzdeki {days} günde {cal.get('upcoming_count', 0)} içerik planlı; "
+        f"{len(cal.get('empty_days', []) or [])} gün boş.",
+        f"• Onay bekleyen: {len(pending)} içerik.",
+    ]
+    if hol:
+        lines.append("• Yaklaşan özel günler: " + ", ".join(f"{h['date']} {h['name']}" for h in hol[:4]))
+    if tours:
+        t0 = tours[0]
+        lines.append(f"• Öne çıkan tur: {t0['name']}" + (f" ({t0['destination']})" if t0.get("destination") else ""))
+    lines.append("• Öneri: boş günleri hikâyelerle doldurup yaklaşan özel güne temalı bir içerik hazırlayalım.")
+    text = "\n".join(lines)
+    return {
+        "summary": "Briefing hazır.",
+        "data": {"text": text},
+        "card": {"type": "text", "title": "Haftalık Briefing", "text": text},
+    }
+
+
 # --- kayıt defteri ---
 
 TOOLS: dict[str, dict] = {
@@ -1263,6 +1399,39 @@ TOOLS: dict[str, dict] = {
             "required": ["approval_id"],
         },
         "handler": publish_approval,
+    },
+    "meeting_agenda": {
+        "desc": (
+            "Haftalık toplantı gündemini hazırlar: durum özeti + yaklaşan özel günler + "
+            "turlar + öneri maddeleri. 'Toplantı yapalım / gündem hazırla' için bu."
+        ),
+        "params": {
+            "type": "object",
+            "properties": {"days": {"type": "integer", "description": "Özel gün ufku (varsayılan 30)"}},
+            "required": [],
+        },
+        "handler": meeting_agenda,
+    },
+    "meeting_notes": {
+        "desc": "Toplantıda alınan kararları/özeti marka hafızasına ve stratejiye kaydeder.",
+        "params": {
+            "type": "object",
+            "properties": {
+                "decisions": {"type": "array", "items": {"type": "string"}},
+                "summary": {"type": "string"},
+            },
+            "required": ["decisions"],
+        },
+        "handler": meeting_notes,
+    },
+    "briefing": {
+        "desc": "Müşteriye sunulacak kısa, teknik olmayan haftalık briefing metni üretir.",
+        "params": {
+            "type": "object",
+            "properties": {"days": {"type": "integer", "description": "Ufuk (varsayılan 14)"}},
+            "required": [],
+        },
+        "handler": briefing,
     },
 }
 

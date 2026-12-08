@@ -19,7 +19,7 @@ from app.core.errors import ValidationError
 from app.models.agent import AgentRun
 from app.models.project import Project, Tour
 from app.models.video import Video
-from app.providers import text_provider_from_settings
+from app.providers import text_provider_for_brain
 from app.schemas.agent import AgentPlan
 from app.services import calendar as calendar_service
 from app.services import motion as motion_service
@@ -80,7 +80,7 @@ def plan_run(
     max_items = max_items or settings.agent_max_items
     horizon_days = horizon_days or settings.agent_horizon_days
     project = db.get(Project, run.project_id) if run.project_id else None
-    provider = provider or text_provider_from_settings(
+    provider = provider or text_provider_for_brain(
         provider_settings_for_project(db, run.project_id)
     )
     run.provider = provider.name
@@ -171,7 +171,7 @@ def execute_run(
             if kind in agent_tools.REEL_KINDS:
                 video = _render_reel_video(
                     db, project, tour,
-                    provider=provider or text_provider_from_settings(
+                    provider=provider or text_provider_for_brain(
                         provider_settings_for_project(db, run.project_id)
                     ),
                     generate_scenes=generate_scenes,

@@ -18,7 +18,7 @@ from app.core.config import get_settings
 from app.core.errors import AppError, NotFoundError
 from app.models.job import AIJob
 from app.models.project import Campaign, Project, Tour
-from app.providers import TextProvider, text_provider_from_settings
+from app.providers import TextProvider, text_provider_for_brain
 from app.schemas.brief import CampaignBrief
 from app.services.audit import record_audit
 from app.services.brand_memory import brand_context as build_brand_context
@@ -168,7 +168,7 @@ def run_brief_job(
         _mark_running(db, job, "Brief oluşturuluyor", 40)
         db.commit()
 
-        active_provider = provider or text_provider_from_settings(
+        active_provider = provider or text_provider_for_brain(
             provider_settings_for_project(db, campaign.project_id)
         )
         brief = generate_brief(

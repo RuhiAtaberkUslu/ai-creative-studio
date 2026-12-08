@@ -13,12 +13,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agent import tools_registry
-from app.core.config import get_settings
 from app.core.errors import NotFoundError, ValidationError
 from app.models.chat import ChatMessage, ChatSession
 from app.models.project import Project
-from app.providers import text_provider_from_settings
-from app.providers.text import OpenRouterTextProvider
+from app.providers import text_provider_for_brain
 from app.services.tenant import provider_settings_for_project, tenant_id_for_project
 
 MAX_STEPS = 6
@@ -295,19 +293,10 @@ def add_event(db: Session, session: ChatSession, text: str) -> ChatMessage:
 
 
 def _resolve_provider(db: Session, session: ChatSession, provider=None):  # noqa: ANN001
-    """Sohbet için yönetici modeli seçer: openrouter (bulut) veya ollama (yerel)."""
+    """Sohbet için yönetici modeli seçer (openrouter bulut veya yerel)."""
     if provider is not None:
         return provider
-    settings = get_settings()
-    if settings.chat_provider.lower() == "openrouter":
-        return OpenRouterTextProvider(
-            base_url=settings.openrouter_base_url,
-            api_key=settings.openrouter_api_key,
-            model=settings.chat_model or settings.openrouter_text_model,
-        )
-    return text_provider_from_settings(
-        provider_settings_for_project(db, session.project_id)
-    )
+    return text_provider_for_brain(provider_settings_for_project(db, session.project_id))
 
 
 def respond(

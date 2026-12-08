@@ -17,7 +17,7 @@ from app.core.errors import AppError, NotFoundError
 from app.models.job import AIJob
 from app.models.project import Campaign, Project, Tour
 from app.models.video import Video
-from app.providers import TextProvider, text_provider_from_settings
+from app.providers import TextProvider, text_provider_for_brain
 from app.schemas.brief import CampaignBrief
 from app.schemas.storyboard import Storyboard
 from app.services.audit import record_audit
@@ -177,7 +177,7 @@ def run_storyboard_job(
         db.commit()
         context = build_brand_context(db, project.brand_id)
         story = generate_storyboard(
-            provider or text_provider_from_settings(
+            provider or text_provider_for_brain(
                 provider_settings_for_project(db, project.id)
             ),
             tour=tour,

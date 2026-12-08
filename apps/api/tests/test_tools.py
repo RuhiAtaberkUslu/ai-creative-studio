@@ -135,3 +135,37 @@ def test_refresh_and_lists(session: Session, project) -> None:
     assert tools_registry.execute(session, project.id, "refresh_metrics", {})["card"] is None
     assert tools_registry.execute(session, project.id, "list_approvals", {})["card"] is None
     assert tools_registry.execute(session, project.id, "list_jobs", {})["card"] is None
+
+
+def test_meeting_agenda(session: Session, project, monkeypatch) -> None:
+    from app.services import holidays as holidays_service
+
+    monkeypatch.setattr(holidays_service, "_nager_year", lambda year, country: [])
+    r = tools_registry.execute(session, project.id, "meeting_agenda", {"days": 30})
+    assert r["card"]["type"] == "meeting"
+    assert "suggestions" in r["card"] and len(r["card"]["suggestions"]) >= 1
+
+
+def test_meeting_notes_written_to_memory(session: Session, project) -> None:
+    from app.models.brand_memory import BrandMemoryItem
+
+    r = tools_registry.execute(
+        session, project.id, "meeting_notes",
+        {"decisions": ["Kış teması ağırlıklı", "Haftada 2 reel"], "summary": "Kış odaklı ilerle"},
+    )
+    assert r["card"]["type"] == "notes"
+    items = (
+        session.query(BrandMemoryItem)
+        .filter(BrandMemoryItem.brand_id == project.brand_id, BrandMemoryItem.source == "meeting")
+        .all()
+    )
+    assert len(items) >= 2
+
+
+def test_briefing_text(session: Session, project, monkeypatch) -> None:
+    from app.services import holidays as holidays_service
+
+    monkeypatch.setattr(holidays_service, "_nager_year", lambda year, country: [])
+    r = tools_registry.execute(session, project.id, "briefing", {"days": 14})
+    assert r["card"]["type"] == "text"
+    assert "Erova" in r["card"]["text"]

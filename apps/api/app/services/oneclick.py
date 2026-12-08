@@ -22,7 +22,7 @@ from app.providers import (
     ImageProvider,
     TextProvider,
     image_provider_from_settings,
-    text_provider_from_settings,
+    text_provider_for_brain,
 )
 from app.services import brand as brand_service
 from app.services.brand_memory import brand_context as build_brand_context
@@ -139,7 +139,7 @@ def run_one_click_job(
         mark_running(db, job, "Kampanya brief'i oluşturuluyor", 10)
         db.commit()
         brief = generate_brief(
-            text_provider or text_provider_from_settings(provider_cfg),
+            text_provider or text_provider_for_brain(provider_cfg),
             campaign=campaign,
             tour=tour,
             brand_context=build_brand_context(db, project.brand_id),

@@ -1027,5 +1027,63 @@ function CardView({
     );
   }
 
+  if (card.type === "meeting") {
+    const status = (card.status as { planned: number; empty_days: number; published: number; interactions: number; pending: number }) ?? { planned: 0, empty_days: 0, published: 0, interactions: 0, pending: 0 };
+    const holidays = (card.holidays as { date: string; name: string }[]) ?? [];
+    const tours = (card.tours as { name: string; destination: string | null; start_date: string | null }[]) ?? [];
+    const suggestions = (card.suggestions as string[]) ?? [];
+    return (
+      <div className={shell}>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Haftalık Toplantı Gündemi</p>
+        <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1.5">
+          <div className="flex items-baseline justify-between gap-2"><dt className="text-muted">Planlı içerik</dt><dd className="tabular-nums font-medium">{status.planned}</dd></div>
+          <div className="flex items-baseline justify-between gap-2"><dt className="text-muted">Boş gün</dt><dd className="tabular-nums font-medium">{status.empty_days}</dd></div>
+          <div className="flex items-baseline justify-between gap-2"><dt className="text-muted">Yayınlanan</dt><dd className="tabular-nums font-medium">{status.published}</dd></div>
+          <div className="flex items-baseline justify-between gap-2"><dt className="text-muted">Onay bekleyen</dt><dd className="tabular-nums font-medium">{status.pending}</dd></div>
+        </dl>
+        {holidays.length ? (
+          <>
+            <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted">Yaklaşan özel günler</p>
+            <ul className="mt-1 space-y-0.5">
+              {holidays.map((h, i) => (
+                <li key={i}><span className="tabular-nums text-muted">{h.date}</span> · {h.name}</li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+        {tours.length ? (
+          <>
+            <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted">Turlar</p>
+            <ul className="mt-1 space-y-0.5">
+              {tours.map((t, i) => (
+                <li key={i}>{t.name}{t.destination ? ` · ${t.destination}` : ""}{t.start_date ? ` · ${t.start_date}` : ""}</li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+        <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted">Öneriler</p>
+        <ul className="mt-1 list-disc space-y-0.5 pl-5 marker:text-muted">
+          {suggestions.map((s, i) => (
+            <li key={i}>{s}</li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
+  if (card.type === "notes") {
+    const items = (card.items as string[]) ?? [];
+    return (
+      <div className={shell}>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">{String(card.title ?? "Notlar")}</p>
+        <ul className="mt-2 list-disc space-y-0.5 pl-5 marker:text-muted">
+          {items.map((n, i) => (
+            <li key={i}>{n}</li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
   return null;
 }
