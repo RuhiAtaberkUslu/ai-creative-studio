@@ -28,6 +28,8 @@ profilinde yayın akışının denenmesine açıkça izin verdi. Bu durumda:
 
 ## Diğer ilkeler
 - **Uydurma veri/rakam yok**; doğrulanmayan her değer «doğrulanmalı» kalır.
+- **Görsel üretiminde İNSAN YASAĞI**: hiçbir AI üretiminde insan/figür/yüz olmaz.
+  Sağlayıcı seviyesinde zorunlu (`app/services/image_policy.py`).
 - Sağlayıcı anahtarları yalnızca `.env`/kasa; **kodda/DB'de düz metin anahtar olmaz**.
 - Sunucuya kurulum yalnızca **açık onayla**; başka sitelere/dosyalara dokunulmaz.
 - Her parça: test + gerçek doğrulama + commit; çalışan özellikler bozulmaz.

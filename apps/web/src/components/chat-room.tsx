@@ -23,6 +23,8 @@ const SUGGESTIONS = [
   "Yaklaşan özel günler neler?",
   "Bu hafta için plan çıkar",
   "Onay bekleyenler var mı?",
+  "Toplantı gündemi hazırla",
+  "Müşteriye briefing hazırla",
 ];
 
 const INLINE_RE = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g;
@@ -977,12 +979,38 @@ function CardView({
   }
 
   if (card.type === "text") {
+    const title = String(card.title ?? "Metin");
+    const body = String(card.text ?? "");
     return (
       <div className={shell}>
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted">
-          {String(card.title ?? "Metin")}
-        </p>
-        <p className="mt-1.5 whitespace-pre-wrap text-foreground/95">{String(card.text ?? "")}</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">{title}</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => void navigator.clipboard?.writeText(body)}
+              className="rounded-md border border-border px-2 py-0.5 text-[11px] text-muted hover:text-foreground"
+            >
+              Kopyala
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const blob = new Blob([body], { type: "text/plain;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `${title.replace(/\s+/g, "_")}.txt`;
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+              className="rounded-md border border-border px-2 py-0.5 text-[11px] text-muted hover:text-foreground"
+            >
+              İndir
+            </button>
+          </div>
+        </div>
+        <p className="mt-1.5 whitespace-pre-wrap text-foreground/95">{body}</p>
       </div>
     );
   }

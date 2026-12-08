@@ -185,6 +185,17 @@ def test_tool_router_selects_relevant() -> None:
     assert len(s) < 42
 
 
+def test_image_policy_no_humans() -> None:
+    from app.services.image_policy import enforce_no_humans, merge_negative
+
+    p = enforce_no_humans("a mountain at sunrise")
+    assert "no people" in p.lower()
+    assert enforce_no_humans(p) == p  # idempotent
+    n = merge_negative("blurry")
+    assert "person" in n and "blurry" in n
+    assert "person" in merge_negative(None)
+
+
 def test_resolve_tour_by_name(session: Session, project) -> None:
     tour = Tour(project_id=project.id, name="Kars-Erzurum Doğu Ekspresi Turu")
     session.add(tour)

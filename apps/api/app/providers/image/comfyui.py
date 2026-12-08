@@ -140,6 +140,12 @@ class ComfyUIImageProvider(ImageProvider):
         seed: int | None = None,
         negative_prompt: str | None = None,
     ) -> ImageResult:
+        # Ürün kuralı: üretilen görsellerde İNSAN YOK (sağlayıcı seviyesinde zorunlu).
+        from app.services.image_policy import enforce_no_humans, merge_negative
+
+        prompt = enforce_no_humans(prompt)
+        negative_prompt = merge_negative(negative_prompt)
+
         graph = self._build_graph(prompt, negative_prompt, width, height, seed)
         client_id = str(uuid.uuid4())
 
