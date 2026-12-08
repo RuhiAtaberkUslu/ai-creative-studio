@@ -94,7 +94,28 @@ def test_publish_via_upload_post(session: Session, tmp_path: Path, monkeypatch) 
     assert result.meta["result"]["id"] == "up-img"
 
 
-def test_publishing_disabled_by_default(session: Session, tmp_path: Path) -> None:
+def test_publishing_disabled_by_default(
+    session: Session, tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "publishing_enabled", False)
+    design = _design(session, tmp_path)
+    approval = approval_service.submit_for_approval(
+        session, subject_type="design", subject_id=design.id
+    )
+    approval_service.decide(session, approval, approve=True)
+
+    with pytest.raises(AppError):
+        publishing.publish_approval(
+            session, approval, upload_post=_StubUploadPost(), storage=LocalStorage(tmp_path)
+        )
+
+
+def test_publishing_blocks_live_when_test_user_set(
+    session: Session, tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "publishing_enabled", True)
+    monkeypatch.setattr(get_settings(), "publishing_test_user", "test_prof")
+    monkeypatch.setattr(get_settings(), "upload_post_user", "erova")  # canlı hesap
     design = _design(session, tmp_path)
     approval = approval_service.submit_for_approval(
         session, subject_type="design", subject_id=design.id

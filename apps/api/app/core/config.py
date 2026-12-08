@@ -106,6 +106,9 @@ class Settings(BaseSettings):
     # Erova IG hesabı canlı kullanımda: hiçbir paylaşım/taslak yapılmaz.
     # Bu bayrak açıkça açılmadıkça yayın servisi hata verir.
     publishing_enabled: bool = False
+    # Yalnızca bu Upload-Post profiline izin ver (ör. "test_prof").
+    # Doluyken başka profil (canlı "erova") yayına kapatılır.
+    publishing_test_user: str = ""
 
     @property
     def is_development(self) -> bool:

@@ -106,6 +106,14 @@ def publish_approval(
             status_code=403,
             code="publishing_disabled",
         )
+    # Canlı hesap koruması: yalnızca izinli test profiline yayın yapılır.
+    if settings.publishing_test_user and settings.upload_post_user != settings.publishing_test_user:
+        raise AppError(
+            f"Yayın yalnızca test profiline izinli ('{settings.publishing_test_user}'); "
+            f"canlı hesap korumalı.",
+            status_code=403,
+            code="publishing_live_blocked",
+        )
     storage = storage or get_storage()
     info = _resolve(db, approval.subject_type, approval.subject_id)
     if info is None:

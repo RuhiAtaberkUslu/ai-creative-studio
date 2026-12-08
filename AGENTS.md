@@ -18,6 +18,14 @@
 yayın servisi (`app/services/publishing.py`) **hata verir** ve hiçbir yazma çağrısı
 yapılmaz. Zamanlayıcı görevi (`publish_due`) de bu bayrağa bağlıdır.
 
+### İstisna: yalnızca TEST profili
+Kullanıcı, test amacıyla **`test_prof`** (Instagram `raulindustrys` — test hesabı)
+profilinde yayın akışının denenmesine açıkça izin verdi. Bu durumda:
+- `UPLOAD_POST_USER=test_prof` ve `PUBLISHING_TEST_USER=test_prof` olur.
+- **Canlı hesap `erova` / Instagram `erovatravel` ASLA** yayına açılmaz; `PUBLISHING_TEST_USER`
+  dolu iken farklı profil → `403 publishing_live_blocked`.
+- Bu istisna **yalnızca test profilini** kapsar; canlı hesap kuralı yürürlükte kalır.
+
 ## Diğer ilkeler
 - **Uydurma veri/rakam yok**; doğrulanmayan her değer «doğrulanmalı» kalır.
 - Sağlayıcı anahtarları yalnızca `.env`/kasa; **kodda/DB'de düz metin anahtar olmaz**.
