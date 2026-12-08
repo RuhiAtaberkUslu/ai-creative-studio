@@ -70,6 +70,12 @@ class Settings(BaseSettings):
     openrouter_video_model: str = "google/veo-3.1"
     openrouter_text_model: str = "qwen/qwen3-30b-a3b"
 
+    # --- Yönetici AI (chatbot/orkestratör) modeli ---
+    # Sohbet + araç seçimi bu sağlayıcıdan gelir. Üretim (plan/görsel/video) yerelde kalır.
+    # "ollama" (yerel) veya "openrouter" (bulut, güçlü function-calling).
+    chat_provider: str = "ollama"
+    chat_model: str = "openai/gpt-4o-mini"   # chat_provider=openrouter iken kullanılır
+
     # --- Medya işleme ---
     ffmpeg_path: str = "ffmpeg"
     ffprobe_path: str = "ffprobe"

@@ -146,3 +146,27 @@ def test_plan_card_live(session: Session, project) -> None:
     result = tools_registry.execute(session, project.id, "plan_card", {"run_id": str(run.id)})
     assert result["card"]["type"] == "plan"
     assert len(result["card"]["items"]) == 2
+
+
+def test_chat_provider_switch_openrouter(session: Session, project, monkeypatch) -> None:
+    from app.core.config import get_settings
+    from app.providers.text import OpenRouterTextProvider
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "chat_provider", "openrouter")
+    monkeypatch.setattr(settings, "openrouter_api_key", "test-key")
+    monkeypatch.setattr(settings, "chat_model", "openai/gpt-4o-mini")
+
+    chat = chat_service.create_session(session, project_id=project.id)
+    provider = chat_service._resolve_provider(session, chat)
+    assert isinstance(provider, OpenRouterTextProvider)
+    assert provider.model == "openai/gpt-4o-mini"
+
+
+def test_chat_provider_defaults_local(session: Session, project, monkeypatch) -> None:
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "chat_provider", "ollama")
+    chat = chat_service.create_session(session, project_id=project.id)
+    provider = chat_service._resolve_provider(session, chat)
+    assert provider.name == "ollama"
