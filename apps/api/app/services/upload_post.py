@@ -166,12 +166,14 @@ class UploadPostPublisher:
              "comment_id": comment_id, "message": text},
         )
 
-    def send_dm(self, *, conversation_id: str, text: str, platform: str = "instagram") -> dict:
-        """Bir DM konuşmasına mesaj gönderir (YAZMA — yalnız onaylı + kapı açıkken)."""
+    def send_dm(self, *, recipient_id: str, text: str, platform: str = "instagram") -> dict:
+        """Bir kişiye DM gönderir (YAZMA — yalnız onaylı + kapı açıkken çağrılır).
+
+        Instagram'da ``recipient_id`` kişinin IG-scoped id'sidir (string)."""
         return self._post_json(
             "/api/uploadposts/dms/send",
             {"platform": platform, "user": self.user,
-             "conversation_id": conversation_id, "message": text},
+             "recipient_id": str(recipient_id), "message": text},
         )
 
     def publish_image(self, image_bytes: bytes, caption: str | None = None) -> UploadPostResult:

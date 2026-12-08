@@ -121,6 +121,8 @@ class Settings(BaseSettings):
     # --- Topluluk (yorum/DM) ---
     # Okuma + taslak serbest; GÖNDERME varsayılan KAPALI (insan onayı + bayrak).
     community_send_enabled: bool = False
+    # Otomatik cevap: yeni yorum/DM gelince asistan yazıp OTOMATİK gönderir.
+    community_auto_reply_enabled: bool = False
 
     # --- Faz 2: İstatistik (SALT-OKUMA) ---
     # Yayınlanan içeriğin platform metriklerini periyodik topla. Hiçbir yazma

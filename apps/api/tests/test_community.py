@@ -27,13 +27,30 @@ class _StubClient:
         ]}
 
     def list_dm_conversations(self, *, platform: str = "instagram", limit: int = 25) -> dict:
-        return {"conversations": [
-            {"conversation_id": "d1", "messages": [{"text": "Merhaba, müsait misiniz?"}]}
-        ]}
+        return {"conversations": [{
+            "id": "d1",
+            "participants": {"data": [
+                {"username": "me", "is_me": True, "id": "999"},
+                {"username": "ayse", "is_me": False, "id": "111"},
+            ]},
+            "messages": {"m": [{"text": "Merhaba, müsait misiniz?", "from": {"username": "ayse"}}]},
+        }]}
+
+    def reply_comment(self, *, post_id: str, comment_id: str, text: str, platform: str = "instagram") -> dict:
+        return {"success": True}
+
+    def send_dm(self, *, recipient_id: str, text: str, platform: str = "instagram") -> dict:
+        return {"success": True}
 
 
 class _StubProvider:
+    def __init__(self, auto: bool = True) -> None:
+        self._auto = auto
+
     def generate(self, prompt, *, system=None, temperature=0.0, json_format=False):  # noqa: ANN001
+        if json_format:
+            verdict = "true" if self._auto else "false"
+            return types.SimpleNamespace(text=f'{{"auto": {verdict}, "reason": "test"}}')
         return types.SimpleNamespace(text="Teşekkürler, size özelden yazıyoruz!")
 
 
@@ -76,7 +93,10 @@ def test_draft_reply(session: Session, project, media_file) -> None:
     assert "Teşekkürler" in item.draft_reply
 
 
-def test_send_disabled_by_default(session: Session, project, media_file) -> None:
+def test_send_disabled_by_default(session: Session, project, media_file, monkeypatch) -> None:
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "community_send_enabled", False)
     _published(session, project, media_file)
     community.sync(session, project.id, client=_StubClient())
     item = community.list_items(session, project_id=project.id)[0]
@@ -84,6 +104,85 @@ def test_send_disabled_by_default(session: Session, project, media_file) -> None
     community.set_status(session, item, "approved")
     with pytest.raises(AppError):
         community.send_reply(session, item, client=_StubClient())
+
+
+def test_auto_reply_new(session: Session, project, media_file, monkeypatch) -> None:
+    from app.core.config import get_settings
+
+    _published(session, project, media_file)
+    community.sync(session, project.id, client=_StubClient())
+    monkeypatch.setattr(get_settings(), "community_auto_reply_enabled", True)
+    monkeypatch.setattr(get_settings(), "community_send_enabled", True)
+
+    result = community.auto_reply_new(
+        session, project.id, client=_StubClient(), provider=_StubProvider()
+    )
+    assert result["replied"] == 3
+    items = community.list_items(session, project_id=project.id)
+    assert all(i.status == "sent" for i in items)
+
+
+def test_auto_reply_disabled_no_send(session: Session, project, media_file, monkeypatch) -> None:
+    from app.core.config import get_settings
+
+    _published(session, project, media_file)
+    community.sync(session, project.id, client=_StubClient())
+    monkeypatch.setattr(get_settings(), "community_auto_reply_enabled", False)
+    result = community.auto_reply_new(session, project.id, client=_StubClient())
+    assert result["replied"] == 0
+    items = community.list_items(session, project_id=project.id)
+    assert all(i.status == "new" for i in items)
+
+
+def test_auto_reply_escalates_to_human(session: Session, project, media_file, monkeypatch) -> None:
+    from app.core.config import get_settings
+
+    _published(session, project, media_file)
+    community.sync(session, project.id, client=_StubClient())
+    monkeypatch.setattr(get_settings(), "community_auto_reply_enabled", True)
+    monkeypatch.setattr(get_settings(), "community_send_enabled", True)
+
+    # Triyaj "insana devret" derse otomatik göndermez.
+    result = community.auto_reply_new(
+        session, project.id, client=_StubClient(), provider=_StubProvider(auto=False)
+    )
+    assert result["replied"] == 0
+    assert result["escalated"] == 3
+    items = community.list_items(session, project_id=project.id)
+    assert all(i.status == "needs_human" for i in items)
+
+
+def test_handover_keyword_fast_path(session: Session, project, media_file) -> None:
+    from app.models.community import CommunityItem
+
+    item = CommunityItem(
+        project_id=project.id, kind="dm", external_id="x1",
+        text="Rezervasyon iptali ve iade istiyorum", status="new",
+    )
+    session.add(item)
+    session.commit()
+    verdict = community.classify(session, item)  # sağlayıcı çağrılmadan anahtar kelimeyle devir
+    assert verdict["auto"] is False
+    assert "hassas" in verdict["reason"]
+
+
+def test_extract_conversations_dict_shape() -> None:
+    from app.services.community import _extract_conversations
+
+    data = {"conversations": [{
+        "id": "c1",
+        "participants": {"data": [
+            {"username": "me", "is_me": True}, {"username": "cust", "is_me": False}
+        ]},
+        "messages": {
+            "a": [{"created_time": "2026-01-01", "from": {"username": "me"}, "message": "selam"}],
+            "b": [{"created_time": "2026-01-02", "from": {"username": "cust"}, "message": "soru"}],
+        },
+    }]}
+    items = _extract_conversations(data)
+    assert items[0]["id"] == "c1"
+    assert items[0]["text"] == "soru"
+    assert items[0]["author"] == "cust"
 
 
 def test_sync_tool_card(session: Session, project, media_file, monkeypatch) -> None:

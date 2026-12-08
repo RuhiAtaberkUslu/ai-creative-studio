@@ -69,15 +69,33 @@ def _extract_conversations(data: dict) -> list[dict]:
     for conv in raw or []:
         if not isinstance(conv, dict):
             continue
-        cid = conv.get("conversation_id") or conv.get("id")
+        cid = conv.get("id") or conv.get("conversation_id")
         if not cid:
             continue
-        messages = conv.get("messages") or []
-        last = messages[-1] if messages else {}
+        messages = conv.get("messages")
+        flat: list[dict] = []
+        if isinstance(messages, dict):
+            for value in messages.values():
+                if isinstance(value, list):
+                    flat.extend(m for m in value if isinstance(m, dict))
+                elif isinstance(value, dict):
+                    flat.append(value)
+        elif isinstance(messages, list):
+            flat = [m for m in messages if isinstance(m, dict)]
+        flat.sort(key=lambda m: m.get("created_time") or "")
+        participants = (conv.get("participants") or {}).get("data") or []
+        me = {p.get("username") for p in participants if isinstance(p, dict) and p.get("is_me")}
+        others = [p for p in participants if isinstance(p, dict) and not p.get("is_me")]
+        recipient_id = others[0].get("id") if others else None
+        inbound = [m for m in flat if (m.get("from") or {}).get("username") not in me] if me else flat
+        last = (inbound or flat)[-1] if (inbound or flat) else {}
+        sender = last.get("from")
+        author = sender.get("username") if isinstance(sender, dict) else sender
         items.append({
             "id": str(cid),
-            "text": last.get("text") or last.get("message") or "",
-            "author": conv.get("username") or conv.get("participant") or conv.get("from"),
+            "text": last.get("message") or last.get("text") or "",
+            "author": author,
+            "recipient_id": str(recipient_id) if recipient_id else None,
         })
     return items
 
@@ -85,6 +103,7 @@ def _extract_conversations(data: dict) -> list[dict]:
 def _upsert(
     db: Session, project_id: uuid.UUID | None, *, platform: str, kind: str,
     external_id: str, parent_id: str | None, author: str | None, text: str,
+    meta: dict | None = None,
 ) -> bool:
     existing = db.execute(
         select(CommunityItem).where(
@@ -92,12 +111,27 @@ def _upsert(
         )
     ).scalars().first()
     if existing is not None:
+        changed = False
+        if text and not (existing.text or "").strip():
+            existing.text = text[:2000]
+            changed = True
+        if author and not existing.author:
+            existing.author = author
+            changed = True
+        if parent_id and not existing.parent_id:
+            existing.parent_id = parent_id
+            changed = True
+        if meta and meta.get("recipient_id") and not (existing.meta or {}).get("recipient_id"):
+            existing.meta = {**(existing.meta or {}), "recipient_id": meta["recipient_id"]}
+            changed = True
+        if changed:
+            db.commit()
         return False
     db.add(CommunityItem(
         tenant_id=tenant_id_for_project(db, project_id) if project_id else None,
         project_id=project_id, platform=platform, kind=kind,
         external_id=external_id, parent_id=parent_id, author=author,
-        text=(text or "")[:2000], status="new", meta={},
+        text=(text or "")[:2000], status="new", meta=meta or {},
     ))
     db.commit()
     return True
@@ -129,7 +163,8 @@ def sync(db: Session, project_id: uuid.UUID, *, client=None) -> dict:
     if dms:
         for conv in _extract_conversations(dms):
             if _upsert(db, project_id, platform="instagram", kind="dm", external_id=conv["id"],
-                       parent_id=conv["id"], author=conv.get("author"), text=conv["text"]):
+                       parent_id=conv["id"], author=conv.get("author"), text=conv["text"],
+                       meta={"recipient_id": conv.get("recipient_id")}):
                 new_dms += 1
     return {"comments": new_comments, "dms": new_dms, "errors": errors[:3]}
 
@@ -178,7 +213,7 @@ def draft_reply(db: Session, item: CommunityItem, *, provider=None) -> Community
 
 
 def set_status(db: Session, item: CommunityItem, status: str) -> CommunityItem:
-    if status in {"new", "drafted", "approved", "sent", "ignored"}:
+    if status in {"new", "drafted", "approved", "sent", "ignored", "needs_human", "resolved"}:
         item.status = status
         db.commit()
         db.refresh(item)
@@ -207,10 +242,85 @@ def send_reply(db: Session, item: CommunityItem, *, client=None) -> CommunityIte
             text=item.draft_reply, platform=item.platform,
         )
     else:
+        recipient_id = (item.meta or {}).get("recipient_id")
+        if not recipient_id:
+            raise AppError(
+                "DM için alıcı kimliği yok (yeniden çekin).",
+                status_code=400, code="no_recipient_id",
+            )
         client.send_dm(
-            conversation_id=item.parent_id or "", text=item.draft_reply, platform=item.platform
+            recipient_id=str(recipient_id), text=item.draft_reply, platform=item.platform
         )
     item.status = "sent"
     db.commit()
     db.refresh(item)
     return item
+
+
+_HANDOVER_KEYWORDS = [
+    "iade", "geri ödeme", "geri odeme", "şikayet", "sikayet", "rezervasyon", "ödeme",
+    "odeme", "fatura", "iptal", "acil", "avukat", "dava", "hukuk", "pazarlık", "pazarlik",
+    "indirim", "kaza", "sağlık", "saglik", "alerji", "kişisel veri", "kvkk", "para",
+]
+
+
+def classify(db: Session, item: CommunityItem, *, provider=None) -> dict:
+    """Mesajı triyaj eder: otomatik mi, insana devir mi?"""
+    text = (item.text or "").lower()
+    for keyword in _HANDOVER_KEYWORDS:
+        if keyword in text:
+            return {"auto": False, "reason": f"hassas konu: {keyword}"}
+    from app.providers import text_provider_for_brain
+    from app.services.brief import extract_json
+
+    provider = provider or text_provider_for_brain()
+    system = "Sen bir triyaj asistanısın. Yalnızca JSON döndür."
+    user = (
+        f"Mesaj ({item.kind}): {item.text}\n\n"
+        "Bu mesaj OTOMATİK cevaplanabilir mi?\n"
+        "- Basit teşekkür/övgü/genel bilgi sorusu → auto: true\n"
+        "- Rezervasyon, ödeme, iade, şikayet, hukuki/acil, özel veya kişisel talep → auto: false\n"
+        'Yanıt SADECE JSON: {"auto": true|false, "reason": "kısa açıklama"}'
+    )
+    try:
+        result = provider.generate(user, system=system, temperature=0.1, json_format=True)
+        data = extract_json(result.text)
+        return {"auto": bool(data.get("auto", False)), "reason": str(data.get("reason") or "")[:140]}
+    except Exception:  # noqa: BLE001 - belirsizse insana devret
+        return {"auto": False, "reason": "sınıflandırma belirsiz → insana devret"}
+
+
+def auto_reply_new(
+    db: Session, project_id: uuid.UUID, *, client=None, provider=None
+) -> dict:
+    """Yeni yorum/DM'lere asistanın yazdığı cevabı OTOMATİK gönderir.
+
+    Triyaj: basit mesajlar otomatik cevaplanır; **devir gerektirenler** (şikayet,
+    rezervasyon, ödeme, hukuki…) otomatik CEVAPLANMAZ, ``needs_human`` olarak
+    işaretlenir (gerçek insan devri).
+    """
+    settings = get_settings()
+    if not settings.community_auto_reply_enabled:
+        return {"replied": 0, "escalated": 0, "skipped": "auto_reply_disabled"}
+    client = client or get_upload_post_publisher()
+    new_items = list_items(db, project_id=project_id, status="new", limit=20)
+    replied = 0
+    escalated = 0
+    errors: list[str] = []
+    for item in new_items:
+        verdict = classify(db, item, provider=provider)
+        if not verdict["auto"]:
+            item.status = "needs_human"
+            item.meta = {**(item.meta or {}), "handover_reason": verdict["reason"]}
+            db.commit()
+            escalated += 1
+            continue
+        try:
+            draft_reply(db, item, provider=provider)
+            set_status(db, item, "approved")
+            send_reply(db, item, client=client)
+            replied += 1
+        except AppError as exc:
+            errors.append(str(exc)[:120])
+            continue
+    return {"replied": replied, "escalated": escalated, "errors": errors[:3]}

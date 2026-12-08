@@ -1207,6 +1207,8 @@ function CommunityCard({ items }: { items: CommunityItemT[] }) {
     approved: "Onaylı",
     sent: "Gönderildi",
     ignored: "Yok sayıldı",
+    needs_human: "İnsana devredildi",
+    resolved: "Çözüldü",
   };
 
   return (
@@ -1251,6 +1253,16 @@ function CommunityCard({ items }: { items: CommunityItemT[] }) {
                   className="rounded-lg bg-success px-2.5 py-1 text-xs font-medium text-black disabled:opacity-50"
                 >
                   Onayla
+                </button>
+              ) : null}
+              {it.status !== "ignored" ? (
+                <button
+                  type="button"
+                  disabled={busy === it.id}
+                  onClick={() => setStatus(it.id, "needs_human")}
+                  className="rounded-lg border border-warning/50 px-2.5 py-1 text-xs text-warning disabled:opacity-50"
+                >
+                  İnsana devret
                 </button>
               ) : null}
               {it.status !== "ignored" ? (

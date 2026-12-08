@@ -21,6 +21,7 @@ celery_app = Celery(
         "app.tasks.analytics",
         "app.tasks.brand_extract",
         "app.tasks.brief",
+        "app.tasks.community",
         "app.tasks.imagegen",
         "app.tasks.oneclick",
         "app.tasks.publishing",
@@ -60,6 +61,11 @@ celery_app.conf.update(
         "analytics-collect": {
             "task": "app.tasks.analytics.collect_due",
             "schedule": crontab(minute=0, hour="*/6"),
+        },
+        # Yorum/DM çek + otomatik cevap (her 5 dk; COMMUNITY_AUTO_REPLY_ENABLED ise).
+        "community-sync": {
+            "task": "app.tasks.community.sync_auto_reply",
+            "schedule": crontab(minute="*/5"),
         },
     },
 )

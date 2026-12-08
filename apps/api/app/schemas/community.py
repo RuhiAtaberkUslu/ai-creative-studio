@@ -25,4 +25,4 @@ class CommunityRead(BaseModel):
 
 
 class CommunityStatusUpdate(BaseModel):
-    status: str = Field(pattern="^(new|drafted|approved|sent|ignored)$")
+    status: str = Field(pattern="^(new|drafted|approved|sent|ignored|needs_human|resolved)$")

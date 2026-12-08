@@ -1056,6 +1056,7 @@ def _community_item(item) -> dict:  # noqa: ANN001
 
 
 def sync_community(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.core.config import get_settings
     from app.services import community
 
     if not project_id:
@@ -1065,6 +1066,12 @@ def sync_community(db: Session, project_id: uuid.UUID | None, args: dict) -> dic
     except Exception as exc:  # noqa: BLE001
         return {"summary": f"Topluluk çekilemedi: {exc}", "card": None}
     summary = f"{result['comments']} yeni yorum, {result['dms']} yeni DM."
+    if get_settings().community_auto_reply_enabled:
+        try:
+            auto = community.auto_reply_new(db, project_id)
+            summary += f" {auto.get('replied', 0)} otomatik cevap, {auto.get('escalated', 0)} insana devir."
+        except Exception as exc:  # noqa: BLE001
+            summary += f" (otomatik cevap hatası: {str(exc)[:80]})"
     if result.get("errors"):
         summary += f" (bazıları alınamadı: {result['errors'][0]})"
     items = community.list_items(db, project_id=project_id, limit=10)
@@ -1114,6 +1121,25 @@ def ignore_community_item(db: Session, project_id: uuid.UUID | None, args: dict)
     item = community.get_or_404(db, uuid.UUID(str(args.get("item_id"))))
     community.set_status(db, item, "ignored")
     return {"summary": "Kayıt yok sayıldı.", "card": None}
+
+
+def handover_community_item(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    """Bir mesajı insana devreder (otomatik cevaplamaz)."""
+    from app.services import community
+
+    item = community.get_or_404(db, uuid.UUID(str(args.get("item_id"))))
+    item.meta = {**(item.meta or {}), "handover_reason": args.get("reason") or "manuel devir"}
+    community.set_status(db, item, "needs_human")
+    return {"summary": "İnsana devredildi.", "card": None}
+
+
+def resolve_community_item(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    """İnsana devredilen bir mesajı çözüldü olarak işaretler."""
+    from app.services import community
+
+    item = community.get_or_404(db, uuid.UUID(str(args.get("item_id"))))
+    community.set_status(db, item, "resolved")
+    return {"summary": "Çözüldü olarak işaretlendi.", "card": None}
 
 
 def send_community_reply(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
@@ -1598,7 +1624,7 @@ TOOLS: dict[str, dict] = {
         "params": {
             "type": "object",
             "properties": {
-                "status": {"type": "string", "enum": ["new", "drafted", "approved", "sent", "ignored"]},
+                "status": {"type": "string", "enum": ["new", "drafted", "approved", "sent", "ignored", "needs_human", "resolved"]},
                 "limit": {"type": "integer"},
             },
             "required": [],
@@ -1641,6 +1667,24 @@ TOOLS: dict[str, dict] = {
         },
         "handler": send_community_reply,
     },
+    "handover_community_item": {
+        "desc": "Bir yorum/DM'i insana devreder (otomatik cevaplamaz). Şikayet/rezervasyon/ödeme gibi konular için.",
+        "params": {
+            "type": "object",
+            "properties": {"item_id": {"type": "string"}, "reason": {"type": "string"}},
+            "required": ["item_id"],
+        },
+        "handler": handover_community_item,
+    },
+    "resolve_community_item": {
+        "desc": "İnsana devredilmiş bir mesajı çözüldü olarak işaretler.",
+        "params": {
+            "type": "object",
+            "properties": {"item_id": {"type": "string"}},
+            "required": ["item_id"],
+        },
+        "handler": resolve_community_item,
+    },
 }
 
 # Sohbet arayüzünün CANLI yeniden çekebileceği kart türleri (salt-okuma araçlar).
@@ -1682,6 +1726,7 @@ _TOOL_GROUPS: dict[str, list[str]] = {
     "community": [
         "sync_community", "list_community", "draft_community_reply",
         "approve_community_reply", "ignore_community_item", "send_community_reply",
+        "handover_community_item", "resolve_community_item",
     ],
 }
 
@@ -1697,7 +1742,7 @@ _KEYWORDS: dict[str, list[str]] = {
     "admin": ["işlem", "aktivite", "log", "geçmiş", "job", "kuyruk"],
     "assets": ["tasarımlar", "videolar", "kütüphane", "liste"],
     "tours": ["tur", "turlar", "fiyat", "destinasyon"],
-    "community": ["yorum", "dm", "mesaj", "topluluk", "cevap", "mention", "etiket"],
+    "community": ["yorum", "dm", "mesaj", "topluluk", "cevap", "mention", "etiket", "devir", "insan", "şikayet", "sikayet"],
 }
 
 
