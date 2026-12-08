@@ -22,9 +22,11 @@ def build_prompt(
     max_items: int,
     horizon_days: int,
     today: str,
+    signals_text: str = "",
 ) -> tuple[str, str]:
     example = json.dumps(
         {
+            "diagnosis": "Kısa durum teşhisi (neden bu plan)",
             "summary": "Bu hafta için içerik planı",
             "tasks": [
                 {
@@ -33,6 +35,7 @@ def build_prompt(
                     "format": "4:5",
                     "scheduled_for": today,
                     "note": "Kısa yaratıcı yön (Türkçe)",
+                    "rationale": "Bu görevi neden seçtim (kısa, Türkçe)",
                 }
             ],
         },
@@ -50,11 +53,13 @@ def build_prompt(
         "kullan; tur uydurma, fiyat/tarih uydurma. Yanıtı SADECE geçerli JSON olarak ver."
     )
     brand_block = f"{brand_context}\n\n" if brand_context else ""
+    signals_block = f"SİNYALLER (gerçek durum):\n{signals_text}\n\n" if signals_text else ""
     user = (
         f"HEDEF: {goal or 'Bu hafta için içerikler'}\n"
         f"BUGÜN: {today} (önümüzdeki {horizon_days} gün)\n\n"
         f"MEVCUT TURLAR (id | ad | destinasyon | süre):\n{tour_lines}\n\n"
         f"{brand_block}"
+        f"{signals_block}"
         "GÖREV: Yukarıdaki tur(lar) için bu haftanın içerik planını çıkar.\n\n"
         "Kurallar:\n"
         f"- tasks: 1..{max_items} görev.\n"
@@ -63,6 +68,8 @@ def build_prompt(
         "- tour_id MUTLAKA yukarıdaki listeden olmalı (yoksa null).\n"
         f"- scheduled_for: bugünden itibaren {horizon_days} gün içinde ISO tarih (YYYY-AA-GG).\n"
         "- note: kısa, Türkçe yaratıcı yön.\n"
+        "- rationale: bu görevi NEDEN seçtiğin (sinyallere dayan, kısa, Türkçe).\n"
+        "- diagnosis: mevcut duruma dair kısa teşhis (neden bu plan).\n"
         "- Uydurma fiyat/tarih/destinasyon yok.\n\n"
         "ÇIKTI ŞEKLİ (TAM bu yapı, tek JSON nesnesi):\n"
         f"{example}\n\n"
@@ -110,12 +117,14 @@ def plan(
     tours: list[dict],
     max_items: int = 6,
     horizon_days: int = 7,
+    signals_text: str = "",
 ) -> AgentPlan:
     today = _dt.date.today()
     valid_ids = {uuid.UUID(str(t["id"])) for t in tours}
     system, user = build_prompt(
         goal=goal, brand_context=brand_context, tours=tours,
         max_items=max_items, horizon_days=horizon_days, today=today.isoformat(),
+        signals_text=signals_text,
     )
     result = provider.generate(user, system=system, temperature=0.5, json_format=True)
     plan_obj = AgentPlan.model_validate(extract_json(result.text))

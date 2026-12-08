@@ -17,6 +17,7 @@ from app.api.v1 import (
     projects,
     providers,
     setup,
+    strategy,
     templates,
     tenants,
     videos,
@@ -40,3 +41,4 @@ api_router.include_router(setup.router)
 api_router.include_router(agent.router)
 api_router.include_router(calendar_api.router)
 api_router.include_router(analytics.router)
+api_router.include_router(strategy.router)

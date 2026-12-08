@@ -12,12 +12,30 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.agent import orchestrator
+from app.agent import decisions as decisions_mod
 from app.core.errors import NotFoundError
 from app.db.session import get_db
-from app.schemas.agent import AgentRunCreate, AgentRunRead
+from app.schemas.agent import AgentDecisionRead, AgentRunCreate, AgentRunRead
 from app.tasks.agent import execute_content_task, plan_content_task
 
 router = APIRouter(prefix="/agent", tags=["agent"])
+
+
+@router.get("/decisions", response_model=list[AgentDecisionRead])
+def list_decisions(
+    project_id: uuid.UUID | None = Query(None),
+    run_id: uuid.UUID | None = Query(None),
+    kind: str | None = Query(None),
+    limit: int = Query(100, ge=1, le=500),
+    db: Session = Depends(get_db),
+) -> list[AgentDecisionRead]:
+    """Ajanın gerekçeli kararları (Kontrol Odası kaynağı)."""
+    return [
+        AgentDecisionRead.model_validate(d)
+        for d in decisions_mod.list_decisions(
+            db, project_id=project_id, run_id=run_id, kind=kind, limit=limit
+        )
+    ]
 
 
 @router.get("/runs", response_model=list[AgentRunRead])

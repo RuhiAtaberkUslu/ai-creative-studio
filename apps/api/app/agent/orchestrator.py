@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agent import planner
+from app.agent import decisions as decisions_mod
 from app.agent import tools as agent_tools
 from app.core.config import get_settings
 from app.models.agent import AgentRun
@@ -20,6 +21,7 @@ from app.models.video import Video
 from app.providers import text_provider_from_settings
 from app.services import calendar as calendar_service
 from app.services import motion as motion_service
+from app.services import perception
 from app.services import storyboard as storyboard_service
 from app.services.approval import submit_for_approval
 from app.services.brand_memory import brand_context as build_brand_context
@@ -82,18 +84,26 @@ def plan_run(
     run.provider = provider.name
     run.budget = {"max_items": max_items, "horizon_days": horizon_days}
     try:
-        tours = _tours(db, run.project_id)
+        signals = perception.perceive(db, run.project_id) if run.project_id else {}
+        tours = signals.get("tours") or _tours(db, run.project_id)
         context = build_brand_context(db, project.brand_id if project else None)
         plan_obj = planner.plan(
             provider, goal=run.goal or "", brand_context=context, tours=tours,
             max_items=max_items, horizon_days=horizon_days,
+            signals_text=perception.signals_to_text(signals),
         )
         run.plan = plan_obj.model_dump(mode="json")
         run.status = "planned"
         run.error = None
         run.steps = (run.steps or []) + [
-            {"step": "plan", "status": "ok", "tasks": len(plan_obj.tasks), "provider": provider.name}
+            {
+                "step": "plan", "status": "ok", "tasks": len(plan_obj.tasks),
+                "provider": provider.name,
+                "diagnosis": (plan_obj.diagnosis or "")[:280],
+            }
         ]
+        # Gerekçeli kararları kaydet (Kontrol Odası kaynağı).
+        decisions_mod.record_from_plan(db, run, plan_obj, signals)
         # Takvimi kendini doldur: plan görevleri takvim öğelerine dönüşür.
         calendar_service.materialize_from_run(db, run)
     except Exception as exc:  # noqa: BLE001 - çalışma kaydına yaz

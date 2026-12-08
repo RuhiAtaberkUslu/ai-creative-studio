@@ -17,9 +17,13 @@ class PlanTask(BaseModel):
     format: str | None = None
     scheduled_for: str | None = None
     note: str | None = None
+    # rationale: ajanın bu görevi NEDEN seçtiği (kısa, Türkçe)
+    rationale: str | None = None
 
 
 class AgentPlan(BaseModel):
+    # diagnosis: ajanın mevcut duruma dair kısa teşhisi (neden bu plan)
+    diagnosis: str = ""
     summary: str = ""
     tasks: list[PlanTask] = Field(default_factory=list)
 
@@ -44,3 +48,21 @@ class AgentRunRead(BaseModel):
     error: str | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class AgentDecisionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    project_id: uuid.UUID | None = None
+    run_id: uuid.UUID | None = None
+    kind: str
+    title: str
+    rationale: str | None = None
+    signals: dict = {}
+    priority: int = 0
+    status: str
+    action: dict = {}
+    outcome: dict = {}
+    decided_at: datetime | None = None
+    created_at: datetime

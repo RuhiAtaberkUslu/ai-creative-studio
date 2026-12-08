@@ -11,17 +11,21 @@ from app.models.approval import Approval, AuditLog, Version
 from app.models.brand import Brand, BrandAsset, BrandGuideline
 from app.models.brand_memory import BrandMemoryItem, BrandVoiceProfile
 from app.models.calendar import CalendarItem
+from app.models.decision import AgentDecision
 from app.models.design import Design
 from app.models.export_job import ExportJob
 from app.models.job import AIJob, AIUsage
 from app.models.media import MediaFile
 from app.models.project import Campaign, Project, Tour
+from app.models.strategy import AccountStrategy
 from app.models.template import Template
 from app.models.tenant import Tenant
 from app.models.video import Video
 
 __all__ = [
     "Base",
+    "AccountStrategy",
+    "AgentDecision",
     "AgentRun",
     "AIJob",
     "AIUsage",

@@ -107,6 +107,22 @@ basar; gerçekler yalnızca tur verisinden (facts). Geçersizse **hazır şablon
 
 ---
 
+### Track 8 — Agentic Döngü (Faz A) — BEYİN
+**Amaç:** Ajanı "tek-atışlık görev üretici"ten **döngüsel yönetici**ye çevirmek:
+algıla → karar ver (gerekçeli) → uygula → değerlendir → öğren → tekrar. Kalıcı
+strateji + gözetim + olay tetikleme + otonomi seviyeleri (yayın hep kapılı).
+
+| ID | İş | Boyut | Bağımlılık | Not |
+|---|---|---|---|---|
+| A1 | **Beyin çekirdeği**: `account_strategies` + `agent_decisions` + algılama + gerekçeli plan | M | P3, F2a | ✅ TAMAMLANDI — `/strategy`, `/agent/decisions`, `/agent` Kontrol Odası (M1) |
+| A2 | **İçerik Direktörü**: günlük beat döngüsü (perceive→decide→act), kapalı döngü | L | A1 | M2 |
+| A3 | **Analist + Öğrenme**: yayın sonrası 24s/72s/7g skor → ağırlık güncelle | L | F2a, A1 | M3 |
+| A4 | **Olay tetikleme**: yeni tur / tarih yaklaştı / performans düştü / boş takvim | M | A1 | M4 |
+| A5 | **Kontrol Odası (tam)**: sıradaki aksiyonlar, KPI trendi, öğrendikleri | M | A1, A3 | M5 |
+| A6 | **Otonomi L1/L2** uygulaması (üret/zamanla; yayın kapılı) | M | A2 | M6 |
+
+---
+
 ## C. ÖNERİLEN UYGULAMA SIRASI
 0. **Track 0** (P0a–P0f): karar kaynaklı küçük işler (telefon, hitap, çıkış şehirleri, hashtag, think, gerçek foto).
 1. **P6b** Gerçek Reels videosu (agent’ı motion’a bağla) — içerik üretimini tamamlar.
