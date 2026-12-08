@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { ApprovalActions } from "@/components/approval-actions";
 import { PreviewLink } from "@/components/preview-link";
 import { StudioSidebar } from "@/components/studio-sidebar";
+import { Badge, Card, EmptyState, PageHeader, Skeleton, statusTone } from "@/components/ui";
 import { mediaContentUrl, serverGet } from "@/lib/api";
 
 type Approval = {
@@ -23,30 +24,42 @@ type Approval = {
   decided_at: string | null;
 };
 
-const STATE: Record<string, { label: string; className: string }> = {
-  draft: { label: "Taslak", className: "text-muted" },
-  in_review: { label: "Onayda", className: "text-warning" },
-  changes_requested: { label: "Revizyon", className: "text-danger" },
-  approved: { label: "Onaylandı", className: "text-success" },
-  scheduled: { label: "Zamanlandı", className: "text-accent" },
-  published: { label: "Yayınlandı", className: "text-success" },
-  failed: { label: "Hata", className: "text-danger" },
+const STATE_LABEL: Record<string, string> = {
+  draft: "Taslak",
+  in_review: "Onayda",
+  changes_requested: "Revizyon",
+  approved: "Onaylandı",
+  scheduled: "Zamanlandı",
+  published: "Yayınlandı",
+  failed: "Hata",
 };
 
 const OPEN_STATES = new Set(["in_review", "changes_requested"]);
 const ACTIONABLE = new Set(["in_review", "changes_requested", "approved", "scheduled", "failed"]);
 
+function timeAgo(value: string | null): string {
+  if (!value) return "";
+  try {
+    const diff = Date.now() - new Date(value).getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 60) return `${mins} dk önce`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours} sa önce`;
+    const days = Math.floor(hours / 24);
+    return `${days} gün önce`;
+  } catch {
+    return "";
+  }
+}
+
 function ApprovalCard({ approval }: { approval: Approval }) {
-  const state = STATE[approval.state] ?? {
-    label: approval.state,
-    className: "text-muted",
-  };
   const href =
     approval.subject_type === "design" ? `/designs/${approval.subject_id}` : null;
+  const isPublished = approval.state === "published";
 
   return (
-    <div className="rounded-xl border border-border bg-surface p-4">
-      <div className="flex items-start gap-3">
+    <Card className={isPublished ? "opacity-80" : ""}>
+      <div className="flex items-start gap-4">
         {approval.subject_media_id ? (
           <PreviewLink
             designId={approval.subject_type === "design" ? approval.subject_id : undefined}
@@ -59,54 +72,57 @@ function ApprovalCard({ approval }: { approval: Approval }) {
             <img
               src={mediaContentUrl(approval.subject_media_id)}
               alt="İçerik"
-              className="h-20 w-16 rounded-lg border border-border object-cover"
+              className="h-24 w-[4.5rem] rounded-xl border border-border object-cover"
             />
           </PreviewLink>
         ) : null}
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between">
+          <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               {href ? (
-                <Link href={href} className="truncate font-medium hover:underline">
+                <Link href={href} className="truncate text-sm font-medium hover:underline">
                   {approval.subject_label ?? approval.subject_type}
                 </Link>
               ) : (
-                <span className="truncate font-medium">
+                <span className="truncate text-sm font-medium">
                   {approval.subject_label ?? approval.subject_type}
                 </span>
               )}
-              <p className="text-xs text-muted">
-                {approval.subject_type} ·{" "}
-                {new Date(approval.created_at).toLocaleString("tr-TR")}
+              <p className="mt-0.5 text-xs text-muted">
+                {approval.subject_type === "design" ? "Tasarım" : "Video"} ·{" "}
+                {timeAgo(approval.created_at)}
               </p>
             </div>
-            <span className={`text-sm ${state.className}`}>{state.label}</span>
+            <Badge tone={statusTone(approval.state)}>
+              {STATE_LABEL[approval.state] ?? approval.state}
+            </Badge>
           </div>
 
-          {ACTIONABLE.has(approval.state) ? (
-            <div className="mt-3">
-              <ApprovalActions approvalId={approval.id} state={approval.state} />
-            </div>
-          ) : null}
-
-          {approval.state === "published" ? (
-            <p className="mt-2 text-sm text-success">
-              Yayınlandı ✓{approval.meta?.ig_media_id ? ` (IG: ${approval.meta.ig_media_id})` : ""}
+          {isPublished ? (
+            <p className="mt-3 text-xs text-success">
+              Yayınlandı · {timeAgo(approval.published_at)}
             </p>
           ) : null}
           {approval.state === "failed" && approval.error ? (
-            <p className="mt-2 text-sm text-danger">Yayın hatası: {approval.error}</p>
+            <p className="mt-3 text-xs text-danger">Hata: {approval.error}</p>
+          ) : null}
+          {approval.change_note ? (
+            <p className="mt-3 rounded-lg bg-danger/8 px-3 py-1.5 text-xs text-danger">
+              Not: {approval.change_note}
+            </p>
+          ) : approval.comment ? (
+            <p className="mt-3 text-xs text-muted">Not: {approval.comment}</p>
           ) : null}
 
-          {approval.change_note ? (
-            <p className="mt-2 text-sm text-danger">Değişiklik notu: {approval.change_note}</p>
-          ) : approval.comment ? (
-            <p className="mt-2 text-sm text-muted">Not: {approval.comment}</p>
+          {ACTIONABLE.has(approval.state) && !isPublished ? (
+            <div className="mt-4 border-t border-border pt-4">
+              <ApprovalActions approvalId={approval.id} state={approval.state} />
+            </div>
           ) : null}
         </div>
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -117,17 +133,18 @@ async function ApprovalList() {
     approvals = await serverGet<Approval[]>("/api/v1/approvals");
   } catch {
     return (
-      <p className="rounded-xl border border-border bg-surface p-5 text-sm text-danger">
+      <Card className="text-sm text-danger">
         Onaylar yüklenemedi. API çalışıyor mu?
-      </p>
+      </Card>
     );
   }
 
   if (approvals.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-muted">
-        Henüz onay kaydı yok. Bir tasarım detayından &quot;Onaya gönder&quot;.
-      </p>
+      <EmptyState
+        title="Henüz onay kaydı yok"
+        body="Bir tasarım detayından “Onaya gönder” dediğinde burada listelenir; onaylanmadan hiçbir şey yayımlanmaz."
+      />
     );
   }
 
@@ -135,13 +152,18 @@ async function ApprovalList() {
   const decided = approvals.filter((a) => !OPEN_STATES.has(a.state));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">
-          Bekleyen ({pending.length})
+        <h2 className="mb-3 text-sm font-semibold">
+          Karar bekleyen{" "}
+          {pending.length > 0 ? (
+            <span className="ml-1 rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-warning">
+              {pending.length}
+            </span>
+          ) : null}
         </h2>
         {pending.length === 0 ? (
-          <p className="text-sm text-muted">Bekleyen yok.</p>
+          <p className="text-sm text-muted">Bekleyen yok — her şey yolunda.</p>
         ) : (
           <div className="space-y-3">
             {pending.map((a) => (
@@ -153,9 +175,7 @@ async function ApprovalList() {
 
       {decided.length > 0 ? (
         <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">
-            Sonuçlananlar
-          </h2>
+          <h2 className="mb-3 text-sm font-semibold text-muted">Sonuçlananlar</h2>
           <div className="space-y-3">
             {decided.map((a) => (
               <ApprovalCard key={a.id} approval={a} />
@@ -172,15 +192,11 @@ export default function ApprovalsPage() {
     <div className="flex min-h-screen">
       <StudioSidebar active="/approvals" />
       <main className="flex-1 p-8">
-        <header className="mb-6">
-          <h1 className="text-2xl font-semibold">Onaylar</h1>
-          <p className="mt-1 text-sm text-muted">
-            Onayla, ya da düz bir cümleyle değişiklik iste. Onaylanmadan hiçbir içerik yayımlanmaz.
-          </p>
-        </header>
-        <Suspense
-          fallback={<div className="h-40 animate-pulse rounded-xl bg-surface" />}
-        >
+        <PageHeader
+          title="Onaylar"
+          subtitle="Onayla ya da düz bir cümleyle değişiklik iste. Onaylanmadan hiçbir içerik yayımlanmaz."
+        />
+        <Suspense fallback={<Skeleton className="h-40" />}>
           <ApprovalList />
         </Suspense>
       </main>

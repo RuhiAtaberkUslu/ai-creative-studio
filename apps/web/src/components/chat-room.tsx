@@ -5,6 +5,73 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client-api";
 import { mediaContentUrl } from "@/lib/api";
 
+/** window.prompt yerine gerçek diyalog. */
+function PromptDialog({
+  title,
+  placeholder,
+  optional,
+  confirmLabel,
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  placeholder?: string;
+  optional?: boolean;
+  confirmLabel: string;
+  onConfirm: (value: string) => void;
+  onClose: () => void;
+}) {
+  const [value, setValue] = useState("");
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+  useEffect(() => {
+    ref.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div
+      className="fixed inset-0 z-50 grid place-items-center bg-background/70 p-4 backdrop-blur-[2px]"
+      role="dialog"
+      aria-modal="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-5 shadow-xl">
+        <p className="text-sm font-semibold">{title}</p>
+        <textarea
+          ref={ref}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder={placeholder}
+          rows={3}
+          className="mt-3 w-full resize-none rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-accent"
+        />
+        <div className="mt-4 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg px-3.5 py-2 text-sm text-muted transition-colors hover:text-foreground"
+          >
+            Vazgeç
+          </button>
+          <button
+            type="button"
+            disabled={!optional && !value.trim()}
+            onClick={() => onConfirm(value.trim())}
+            className="rounded-lg bg-accent px-3.5 py-2 text-sm font-medium text-accent-fg transition-opacity hover:opacity-90 disabled:opacity-40"
+          >
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 type Project = { id: string; name: string };
 type Session = { id: string; project_id: string | null; title: string | null };
 type Card = { type: string; [key: string]: unknown };
@@ -132,6 +199,11 @@ export function ChatRoom() {
   const [error, setError] = useState<string | null>(null);
   const [acted, setActed] = useState<Record<string, string>>({});
   const [refreshKey, setRefreshKey] = useState(0);
+  const [dialog, setDialog] = useState<{
+    kind: "changes" | "reject";
+    id: string;
+    label: string;
+  } | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const taRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -233,9 +305,8 @@ export function ChatRoom() {
       setError(err instanceof Error ? err.message : "Onaylanamadı");
     }
   }
-  async function requestChanges(id: string, label?: string) {
-    const note = window.prompt("Değişiklik notu (müşteri ne istiyor?):");
-    if (!note) return;
+
+  async function requestChanges(id: string, note: string, label?: string) {
     try {
       await api.post(`/api/v1/approvals/${id}/request-changes`, { note });
       setActed((a) => ({ ...a, [id]: "Değişiklik istendi" }));
@@ -244,8 +315,7 @@ export function ChatRoom() {
       setError(err instanceof Error ? err.message : "İşlem başarısız");
     }
   }
-  async function reject(id: string, label?: string) {
-    const reason = window.prompt("Neden yayınlanmayacak? (opsiyonel)") ?? "";
+  async function reject(id: string, reason: string, label?: string) {
     try {
       await api.post(`/api/v1/approvals/${id}/reject`, { comment: reason || null });
       setActed((a) => ({ ...a, [id]: "Yayınlanmayacak" }));
@@ -274,6 +344,24 @@ export function ChatRoom() {
 
   return (
     <div className="flex h-full gap-4">
+      {dialog ? (
+        <PromptDialog
+          title={
+            dialog.kind === "changes"
+              ? "Değişiklik notu — müşteri ne istiyor?"
+              : "Neden yayınlanmayacak? (opsiyonel)"
+          }
+          optional={dialog.kind === "reject"}
+          confirmLabel={dialog.kind === "changes" ? "Değişiklik iste" : "İşaretle"}
+          onConfirm={(value) => {
+            const { kind, id, label } = dialog;
+            setDialog(null);
+            if (kind === "changes") void requestChanges(id, value, label);
+            else void reject(id, value, label);
+          }}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface">
         <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -370,8 +458,12 @@ export function ChatRoom() {
                           refreshKey={refreshKey}
                           acted={acted}
                           onApprove={approve}
-                          onRequestChanges={requestChanges}
-                          onReject={reject}
+                          onRequestChanges={(id, label) =>
+                            setDialog({ kind: "changes", id, label: label ?? "" })
+                          }
+                          onReject={(id, label) =>
+                            setDialog({ kind: "reject", id, label: label ?? "" })
+                          }
                           onApproveAll={approveAll}
                         />
                       ))}
