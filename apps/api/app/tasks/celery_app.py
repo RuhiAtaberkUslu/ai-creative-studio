@@ -46,6 +46,11 @@ celery_app.conf.update(
             "task": "app.tasks.agent.weekly_planning",
             "schedule": crontab(hour=9, minute=0, day_of_week=1),  # Pazartesi 09:00
         },
+        # Günlük İçerik Direktörü döngüsü (08:00; AGENT_DIRECTOR_ENABLED ise).
+        "agent-director-daily": {
+            "task": "app.tasks.agent.director_daily",
+            "schedule": crontab(hour=8, minute=0),
+        },
         # Zamanı gelen onaylı içerikleri yayınla (her 5 dakika; META_ENABLED ise).
         "publish-due": {
             "task": "app.tasks.publishing.publish_due",

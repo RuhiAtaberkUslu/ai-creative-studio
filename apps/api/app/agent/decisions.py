@@ -123,3 +123,36 @@ def list_decisions(
     if kind:
         stmt = stmt.where(AgentDecision.kind == kind)
     return list(db.execute(stmt).scalars().all())
+
+
+def mark_run_decisions(
+    db: Session, run: AgentRun, results: list[dict], *, autonomy: str
+) -> None:
+    """İcra sonrası kararları 'executed' + sonuçla işaretler (gözetim için)."""
+    produced = len([r for r in results if r.get("approval_id")])
+    plan_dec = db.execute(
+        select(AgentDecision).where(
+            AgentDecision.run_id == run.id, AgentDecision.kind == "plan"
+        )
+    ).scalars().first()
+    if plan_dec is not None:
+        plan_dec.status = "executed"
+        plan_dec.outcome = {"produced": produced, "autonomy": autonomy}
+
+    by_index = {r.get("index"): r for r in results if r.get("index") is not None}
+    creates = db.execute(
+        select(AgentDecision).where(
+            AgentDecision.run_id == run.id, AgentDecision.kind == "create"
+        )
+    ).scalars().all()
+    for dec in creates:
+        result = by_index.get(dec.priority)
+        if result is None:
+            continue
+        dec.status = "executed"
+        dec.outcome = {
+            k: result.get(k)
+            for k in ("approval_id", "design_id", "video_id", "qc", "error", "skipped")
+            if result.get(k) is not None
+        }
+    db.commit()

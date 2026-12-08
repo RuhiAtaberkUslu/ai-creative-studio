@@ -60,3 +60,40 @@ def weekly_planning_task() -> int:
     finally:
         db.close()
     return created
+
+
+@celery_app.task(name="app.tasks.agent.director")
+def director_task(run_id: str) -> str:
+    """Bir direktör turunu ilerletir (plan + otonomiye göre icra)."""
+    from app.agent import director
+
+    db = SessionLocal()
+    try:
+        director.advance(db, uuid.UUID(run_id))
+    finally:
+        db.close()
+    return run_id
+
+
+@celery_app.task(name="app.tasks.agent.director_daily")
+def director_daily_task() -> int:
+    """Aktif stratejisi olan projeler için günlük direktör turu (beat)."""
+    settings = get_settings()
+    if not settings.agent_director_enabled:
+        return 0
+    from app.agent import director
+    from app.models.strategy import AccountStrategy
+
+    db = SessionLocal()
+    count = 0
+    try:
+        strategies = db.execute(
+            select(AccountStrategy).where(AccountStrategy.is_active.is_(True))
+        ).scalars().all()
+        for strategy in strategies:
+            run = director.start(db, project_id=strategy.project_id, trigger="schedule")
+            director.advance(db, run.id)
+            count += 1
+    finally:
+        db.close()
+    return count

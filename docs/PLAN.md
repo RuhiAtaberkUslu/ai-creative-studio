@@ -115,7 +115,7 @@ strateji + gözetim + olay tetikleme + otonomi seviyeleri (yayın hep kapılı).
 | ID | İş | Boyut | Bağımlılık | Not |
 |---|---|---|---|---|
 | A1 | **Beyin çekirdeği**: `account_strategies` + `agent_decisions` + algılama + gerekçeli plan | M | P3, F2a | ✅ TAMAMLANDI — `/strategy`, `/agent/decisions`, `/agent` Kontrol Odası (M1) |
-| A2 | **İçerik Direktörü**: günlük beat döngüsü (perceive→decide→act), kapalı döngü | L | A1 | M2 |
+| A2 | **İçerik Direktörü**: günlük beat döngüsü (perceive→decide→act), kapalı döngü | L | A1 | ✅ TAMAMLANDI — `director` (L0/L1/L2), `POST /agent/direct`, günlük beat (`AGENT_DIRECTOR_ENABLED`) |
 | A3 | **Analist + Öğrenme**: yayın sonrası 24s/72s/7g skor → ağırlık güncelle | L | F2a, A1 | M3 |
 | A4 | **Olay tetikleme**: yeni tur / tarih yaklaştı / performans düştü / boş takvim | M | A1 | M4 |
 | A5 | **Kontrol Odası (tam)**: sıradaki aksiyonlar, KPI trendi, öğrendikleri | M | A1, A3 | M5 |

@@ -16,7 +16,11 @@ from app.agent import decisions as decisions_mod
 from app.core.errors import NotFoundError
 from app.db.session import get_db
 from app.schemas.agent import AgentDecisionRead, AgentRunCreate, AgentRunRead
-from app.tasks.agent import execute_content_task, plan_content_task
+from app.tasks.agent import (
+    director_task,
+    execute_content_task,
+    plan_content_task,
+)
 
 router = APIRouter(prefix="/agent", tags=["agent"])
 
@@ -54,6 +58,19 @@ def create_run(data: AgentRunCreate, db: Session = Depends(get_db)) -> AgentRunR
         db, project_id=data.project_id, goal=data.goal, trigger=data.trigger
     )
     plan_content_task.delay(str(run.id))
+    return AgentRunRead.model_validate(run)
+
+
+@router.post("/direct", response_model=AgentRunRead, status_code=202)
+def direct(data: AgentRunCreate, db: Session = Depends(get_db)) -> AgentRunRead:
+    """İçerik Direktörü turu: algıla → karar ver → (otonomiye göre) uygula.
+
+    L0: yalnız önerir. L1: üretir→onaya. L2: üretir+onaylar+zamanlar (yayın kapılı).
+    """
+    from app.agent import director
+
+    run = director.start(db, project_id=data.project_id, goal=data.goal, trigger=data.trigger)
+    director_task.delay(str(run.id))
     return AgentRunRead.model_validate(run)
 
 

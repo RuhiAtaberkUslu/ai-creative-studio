@@ -138,6 +138,27 @@ export function ControlRoom() {
     }
   }
 
+  async function direct() {
+    setBusy(true);
+    setError(null);
+    try {
+      const run = await api.post<{ id: string }>("/api/v1/agent/direct", {
+        project_id: projectId,
+        goal: "Bu hafta için içerik planı",
+      });
+      for (let i = 0; i < 400; i += 1) {
+        const r = await api.get<{ status: string }>(`/api/v1/agent/runs/${run.id}`);
+        if (!["planning", "running"].includes(r.status)) break;
+        await new Promise((x) => setTimeout(x, 3000));
+      }
+      await load(projectId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Direktör çalıştırılamadı");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const input =
     "rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-accent";
   const cadence = strategy?.cadence?.per_week ?? {};
@@ -173,14 +194,24 @@ export function ControlRoom() {
               ))}
             </select>
           </div>
-          <button
-            type="button"
-            onClick={think}
-            disabled={busy || !projectId}
-            className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-fg disabled:opacity-50"
-          >
-            {busy ? "Ajan düşünüyor…" : "Ajanı çalıştır (plan üret)"}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={think}
+              disabled={busy || !projectId}
+              className="rounded-lg border border-border px-4 py-2 text-sm font-medium disabled:opacity-50"
+            >
+              {busy ? "…" : "Ajanı çalıştır (sadece plan)"}
+            </button>
+            <button
+              type="button"
+              onClick={direct}
+              disabled={busy || !projectId}
+              className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-fg disabled:opacity-50"
+            >
+              {busy ? "Direktör çalışıyor…" : "Direktör turu (plan + icra)"}
+            </button>
+          </div>
         </div>
         {projects.length === 0 ? (
           <p className="mt-3 text-sm text-muted">Önce bir proje/tur oluştur.</p>
