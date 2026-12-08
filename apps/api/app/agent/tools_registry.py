@@ -756,6 +756,43 @@ def refresh_metrics(db: Session, project_id: uuid.UUID | None, args: dict) -> di
     return {"summary": f"{total} metrik kaydı güncellendi.", "card": None}
 
 
+def analyze_performance(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    """Metrikleri tazeler ve öğrenir (tür/format/platform ağırlıkları)."""
+    from app.services import analytics, learning
+
+    if not project_id:
+        return {"summary": "Proje yok.", "card": None}
+    ids = _subject_ids(db, project_id)
+    if ids:
+        approvals = db.execute(
+            select(Approval).where(
+                Approval.subject_id.in_(ids), Approval.state == "published"
+            )
+        ).scalars().all()
+        for approval in approvals:
+            try:
+                analytics.collect_approval(db, approval)
+            except Exception:  # noqa: BLE001 - tek içerik hatası akışı durdurmaz
+                continue
+    result = learning.update_learning(db, project_id)
+    if not result.get("weights"):
+        return {"summary": result.get("summary", "Öğrenme için yeterli metrik yok."), "card": None}
+    return {
+        "summary": (
+            f"Öğrenildi: en iyi tür={result['best'].get('kind')}, "
+            f"format={result['best'].get('format')}, platform={result['best'].get('platform')} "
+            f"({result['samples']} kayıt)."
+        ),
+        "data": result,
+        "card": {
+            "type": "learnings",
+            "weights": result.get("weights", {}),
+            "best": result.get("best", {}),
+            "samples": result.get("samples", 0),
+        },
+    }
+
+
 def list_approvals(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
     ids = _subject_ids(db, project_id)
     if not ids:
@@ -1364,6 +1401,14 @@ TOOLS: dict[str, dict] = {
         "params": {"type": "object", "properties": {}, "required": []},
         "handler": refresh_metrics,
     },
+    "analyze_performance": {
+        "desc": (
+            "Yayın performansından ÖĞRENİR (en iyi tür/format/platform ağırlıklarını çıkarır) "
+            "ve bunları sonraki planı besleyecek şekilde kaydeder."
+        ),
+        "params": {"type": "object", "properties": {}, "required": []},
+        "handler": analyze_performance,
+    },
     "list_approvals": {
         "desc": "Onay kayıtlarını (tüm durumlar) listeler; duruma göre filtreleyebilir.",
         "params": {
@@ -1488,7 +1533,7 @@ _TOOL_GROUPS: dict[str, list[str]] = {
         "generate_design", "generate_image", "generate_caption",
         "make_reel", "regenerate_design",
     ],
-    "metrics": ["get_metrics", "refresh_metrics"],
+    "metrics": ["get_metrics", "refresh_metrics", "analyze_performance"],
     "brand": ["get_brand_profile", "set_brand_voice", "set_strategy", "remember"],
     "meeting": ["meeting_agenda", "meeting_notes", "briefing"],
     "requests": ["open_request", "list_requests"],
@@ -1502,7 +1547,7 @@ _KEYWORDS: dict[str, list[str]] = {
     "calendar": ["takvim", "planla", "tarih", "story", "hikaye", "ekle", "sil", "ertele", "boş gün", "gün"],
     "approvals": ["onay", "onayla", "reddet", "revizyon", "değiştir", "yayın", "zamanla", "bekleyen", "itiraz"],
     "generate": ["üret", "tasarım", "görsel", "reel", "video", "caption", "metin", "afiş", "poster", "oluştur", "hazırla"],
-    "metrics": ["metrik", "performans", "istatistik", "etkileşim", "erişim", "beğeni", "görüntüleme", "rapor", "analiz"],
+    "metrics": ["metrik", "performans", "istatistik", "etkileşim", "erişim", "beğeni", "görüntüleme", "rapor", "analiz", "öğren", "ağırlık", "ne iyi"],
     "brand": ["marka", "ton", "ses", "strateji", "otonomi", "kadans", "not", "hafıza", "unutma", "hatırla", "kural"],
     "meeting": ["toplantı", "gündem", "briefing", "brief", "özet", "karar", "değerlendirme"],
     "requests": ["istek", "talep"],

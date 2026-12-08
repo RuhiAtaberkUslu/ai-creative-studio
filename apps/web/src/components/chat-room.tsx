@@ -1113,5 +1113,49 @@ function CardView({
     );
   }
 
+  if (card.type === "learnings") {
+    const weights = (card.weights as { kind?: Record<string, number>; format?: Record<string, number> }) ?? {};
+    const best = (card.best as { kind?: string; format?: string; platform?: string }) ?? {};
+    const dims: [string, Record<string, number> | undefined][] = [
+      ["Tür", weights.kind],
+      ["Format", weights.format],
+    ];
+    return (
+      <div className={shell}>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+          Öğrenilen Performans · {String(card.samples ?? 0)} kayıt
+        </p>
+        <p className="mt-1.5">
+          En iyi: <span className="font-medium">{best.kind ?? "-"}</span> ·{" "}
+          <span className="font-medium">{best.format ?? "-"}</span> ·{" "}
+          <span className="font-medium">{best.platform ?? "-"}</span>
+        </p>
+        {dims.map(([label, values]) =>
+          values && Object.keys(values).length ? (
+            <div key={label} className="mt-2">
+              <p className="text-[11px] uppercase tracking-wide text-muted">{label}</p>
+              <ul className="mt-1 space-y-1">
+                {Object.entries(values).map(([k, v]) => (
+                  <li key={k} className="flex items-center gap-2">
+                    <span className="w-16 shrink-0 text-xs">{k}</span>
+                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-border">
+                      <span
+                        className="block h-full rounded-full bg-accent"
+                        style={{ width: `${Math.round((v as number) * 100)}%` }}
+                      />
+                    </span>
+                    <span className="w-10 shrink-0 text-right text-[11px] tabular-nums text-muted">
+                      {Math.round((v as number) * 100)}%
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null,
+        )}
+      </div>
+    );
+  }
+
   return null;
 }

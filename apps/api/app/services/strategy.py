@@ -52,6 +52,7 @@ def update_strategy(
     pillars: list | None = None,
     cadence: dict | None = None,
     kpis: dict | None = None,
+    weights: dict | None = None,
     autonomy: str | None = None,
     is_active: bool | None = None,
     notes: str | None = None,
@@ -65,6 +66,8 @@ def update_strategy(
         strategy.cadence = dict(cadence)
     if kpis is not None:
         strategy.kpis = dict(kpis)
+    if weights is not None:
+        strategy.weights = dict(weights)
     if autonomy is not None:
         strategy.autonomy = autonomy if autonomy in ("L0", "L1", "L2") else strategy.autonomy
     if is_active is not None:
