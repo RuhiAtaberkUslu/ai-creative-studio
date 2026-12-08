@@ -8,7 +8,6 @@ import types
 import pytest
 from sqlalchemy.orm import Session
 
-from app.agent import tools_registry
 from app.core.errors import AppError
 from app.models.analytics import PerformanceSnapshot
 from app.models.approval import Approval
@@ -44,13 +43,7 @@ class _StubClient:
 
 
 class _StubProvider:
-    def __init__(self, auto: bool = True) -> None:
-        self._auto = auto
-
     def generate(self, prompt, *, system=None, temperature=0.0, json_format=False):  # noqa: ANN001
-        if json_format:
-            verdict = "true" if self._auto else "false"
-            return types.SimpleNamespace(text=f'{{"auto": {verdict}, "reason": "test"}}')
         return types.SimpleNamespace(text="Teşekkürler, size özelden yazıyoruz!")
 
 
@@ -106,66 +99,6 @@ def test_send_disabled_by_default(session: Session, project, media_file, monkeyp
         community.send_reply(session, item, client=_StubClient())
 
 
-def test_auto_reply_new(session: Session, project, media_file, monkeypatch) -> None:
-    from app.core.config import get_settings
-
-    _published(session, project, media_file)
-    community.sync(session, project.id, client=_StubClient())
-    monkeypatch.setattr(get_settings(), "community_auto_reply_enabled", True)
-    monkeypatch.setattr(get_settings(), "community_send_enabled", True)
-
-    result = community.auto_reply_new(
-        session, project.id, client=_StubClient(), provider=_StubProvider()
-    )
-    assert result["replied"] == 3
-    items = community.list_items(session, project_id=project.id)
-    assert all(i.status == "sent" for i in items)
-
-
-def test_auto_reply_disabled_no_send(session: Session, project, media_file, monkeypatch) -> None:
-    from app.core.config import get_settings
-
-    _published(session, project, media_file)
-    community.sync(session, project.id, client=_StubClient())
-    monkeypatch.setattr(get_settings(), "community_auto_reply_enabled", False)
-    result = community.auto_reply_new(session, project.id, client=_StubClient())
-    assert result["replied"] == 0
-    items = community.list_items(session, project_id=project.id)
-    assert all(i.status == "new" for i in items)
-
-
-def test_auto_reply_escalates_to_human(session: Session, project, media_file, monkeypatch) -> None:
-    from app.core.config import get_settings
-
-    _published(session, project, media_file)
-    community.sync(session, project.id, client=_StubClient())
-    monkeypatch.setattr(get_settings(), "community_auto_reply_enabled", True)
-    monkeypatch.setattr(get_settings(), "community_send_enabled", True)
-
-    # Triyaj "insana devret" derse otomatik göndermez.
-    result = community.auto_reply_new(
-        session, project.id, client=_StubClient(), provider=_StubProvider(auto=False)
-    )
-    assert result["replied"] == 0
-    assert result["escalated"] == 3
-    items = community.list_items(session, project_id=project.id)
-    assert all(i.status == "needs_human" for i in items)
-
-
-def test_handover_keyword_fast_path(session: Session, project, media_file) -> None:
-    from app.models.community import CommunityItem
-
-    item = CommunityItem(
-        project_id=project.id, kind="dm", external_id="x1",
-        text="Rezervasyon iptali ve iade istiyorum", status="new",
-    )
-    session.add(item)
-    session.commit()
-    verdict = community.classify(session, item)  # sağlayıcı çağrılmadan anahtar kelimeyle devir
-    assert verdict["auto"] is False
-    assert "hassas" in verdict["reason"]
-
-
 def test_extract_conversations_dict_shape() -> None:
     from app.services.community import _extract_conversations
 
@@ -183,16 +116,6 @@ def test_extract_conversations_dict_shape() -> None:
     assert items[0]["id"] == "c1"
     assert items[0]["text"] == "soru"
     assert items[0]["author"] == "cust"
-
-
-def test_sync_tool_card(session: Session, project, media_file, monkeypatch) -> None:
-    _published(session, project, media_file)
-    monkeypatch.setattr(
-        community, "get_upload_post_publisher", lambda: _StubClient()
-    )
-    r = tools_registry.execute(session, project.id, "sync_community", {})
-    assert r["card"]["type"] == "community"
-    assert len(r["card"]["items"]) == 3
 
 
 def test_community_api(client, project, session, media_file) -> None:

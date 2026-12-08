@@ -8,7 +8,6 @@ import uuid
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.models.agent import AgentRun
 from app.models.calendar import CalendarItem
 from app.models.design import Design
 from app.models.video import Video
@@ -22,92 +21,6 @@ def _parse_day(value: str | None) -> _dt.date | None:
         return _dt.date.fromisoformat(str(value))
     except ValueError:
         return None
-
-
-def materialize_from_run(db: Session, run: AgentRun) -> list[CalendarItem]:
-    """Agent planındaki görevleri takvim öğelerine dönüştürür (idempotent)."""
-    existing = db.execute(
-        select(CalendarItem).where(CalendarItem.agent_run_id == run.id)
-    ).scalars().first()
-    if existing is not None:
-        return []
-    items: list[CalendarItem] = []
-    for idx, task in enumerate((run.plan or {}).get("tasks", []), start=1):
-        item = CalendarItem(
-            tenant_id=tenant_id_for_project(db, run.project_id),
-            project_id=run.project_id,
-            agent_run_id=run.id,
-            tour_id=uuid.UUID(str(task["tour_id"])) if task.get("tour_id") else None,
-            task_index=idx,
-            kind=task.get("kind") or "poster",
-            format=task.get("format"),
-            scheduled_for=_parse_day(task.get("scheduled_for")) or _dt.date.today(),
-            status="planned",
-            source="agent",
-            note=task.get("note"),
-            meta={},
-        )
-        db.add(item)
-        items.append(item)
-    db.commit()
-    for item in items:
-        db.refresh(item)
-    return items
-
-
-def reset_for_run(db: Session, run: AgentRun) -> list[CalendarItem]:
-    """Plan değişince takvim öğelerini yeniden üretir (önce siler)."""
-    db.execute(delete(CalendarItem).where(CalendarItem.agent_run_id == run.id))
-    db.commit()
-    return materialize_from_run(db, run)
-
-
-def _find(db: Session, agent_run_id: uuid.UUID, task_index: int) -> CalendarItem | None:
-    return db.execute(
-        select(CalendarItem).where(
-            CalendarItem.agent_run_id == agent_run_id,
-            CalendarItem.task_index == task_index,
-        )
-    ).scalars().first()
-
-
-def link_artifact(
-    db: Session,
-    *,
-    agent_run_id: uuid.UUID,
-    task_index: int,
-    design_id: uuid.UUID | None = None,
-    approval_id: uuid.UUID | None = None,
-    status: str = "in_review",
-    meta_extra: dict | None = None,
-) -> CalendarItem | None:
-    item = _find(db, agent_run_id, task_index)
-    if item is not None:
-        if design_id is not None:
-            item.design_id = design_id
-        if approval_id is not None:
-            item.approval_id = approval_id
-        item.status = status
-        if meta_extra:
-            item.meta = {**(item.meta or {}), **meta_extra}
-        db.commit()
-        db.refresh(item)
-    return item
-
-
-def link_design(
-    db: Session,
-    *,
-    agent_run_id: uuid.UUID,
-    task_index: int,
-    design_id: uuid.UUID,
-    approval_id: uuid.UUID,
-    status: str = "in_review",
-) -> CalendarItem | None:
-    return link_artifact(
-        db, agent_run_id=agent_run_id, task_index=task_index,
-        design_id=design_id, approval_id=approval_id, status=status,
-    )
 
 
 def list_items(
@@ -153,6 +66,8 @@ def create_item(
     note: str | None = None,
     format: str | None = None,
     tour_id: uuid.UUID | None = None,
+    design_id: uuid.UUID | None = None,
+    approval_id: uuid.UUID | None = None,
     status: str = "planned",
 ) -> CalendarItem:
     item = CalendarItem(
@@ -165,6 +80,8 @@ def create_item(
         status=status,
         source="manual",
         note=note,
+        design_id=design_id,
+        approval_id=approval_id,
         meta={},
     )
     db.add(item)

@@ -213,3 +213,23 @@ Videolar `/videos`,`/videos/[id]` · Tasarım Stüdyosu `/studio` · Yönetici `
 - Yeni API grupları: `strategy`, `agent`, `analytics`, `chat`, `requests`.
 - Yeni tablolar: `account_strategies`, `agent_decisions`, `chat_sessions`, `chat_messages`,
   `content_requests`, `performance_snapshots`.
+
+
+## 13) DE-AGENTIFY (2026-12-08) — güncel durum
+**Yön değişikliği:** agentic tamamen KALDIRILDI; sistem **manuel araç** oldu
+(tek operatör, çoklu firma = tenant hafıza ayrımı korunur; SaaS yok).
+
+- **Silinenler:** agent (orkestratör/direktör/planner/decisions/tools_registry),
+  strateji/otonomi, öz-değerlendirme, araç çağıran chatbot, otomatik topluluk
+  cevabı + triyaj otomatiği, öğrenme ağırlıkları, SaaS izleri; tablolar
+  `agent_runs`/`agent_decisions`/`account_strategies` düşürüldü (migration
+  q3d4e5f6a7b8). `calendar_items.agent_run_id/task_index` kaldırıldı.
+- **Yeni manuel yüzeyler:** `/produce` (tur şablonu + **ek prompt** + opsiyonel
+  AI hero → tasarım → onaya), takvim **sürükle-bırak** (öğe taşıma PATCH
+  `/calendar/{id}` + kitaplıktan gün bırakma POST `/calendar`), `/community`
+  (yorum/DM: **AI taslak** → insan düzenler/onaylar → gönder (kapılı)),
+  `/chat` (tavsiye sohbeti, **işlem yapmaz**).
+- **AI kalır:** üretimde ek prompt + ComfyUI hero (insan yasağı), topluluk AI
+  taslağı, tavsiye sohbeti, kurulum/marka çıkarımı, istatistik toplayıcı.
+- **Korunanlar:** onay yaşam döngüsü + yayın kill-switch, tenant, katmanlı
+  çıktı, istatistik. Testler: 121 yeşil.

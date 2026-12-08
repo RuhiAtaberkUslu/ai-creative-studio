@@ -3,7 +3,6 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
-    agent,
     analytics,
     approvals,
     brand_memory,
@@ -17,10 +16,10 @@ from app.api.v1 import (
     jobs,
     media,
     projects,
+    produce,
     providers,
     requests as requests_api,
     setup,
-    strategy,
     templates,
     tenants,
     videos,
@@ -41,10 +40,9 @@ api_router.include_router(providers.router)
 api_router.include_router(jobs.router)
 api_router.include_router(tenants.router)
 api_router.include_router(setup.router)
-api_router.include_router(agent.router)
 api_router.include_router(calendar_api.router)
 api_router.include_router(analytics.router)
-api_router.include_router(strategy.router)
 api_router.include_router(chat.router)
 api_router.include_router(community.router)
+api_router.include_router(produce.router)
 api_router.include_router(requests_api.router)

@@ -1,4 +1,4 @@
-# UYGULAMA PLANI — AI Creative Studio (Erova → SaaS)
+# UYGULAMA PLANI — AI Creative Studio (manuel sosyal medya aracı)
 
 Bu dosya, `YOL_HARITASI.md` (ürün planı) ile fiilî kodun tek haritasıdır:
 **neyi yaptık**, **ne kaldı**, **hangi sırayla**, **hangi kararlar gerekli**.
@@ -74,14 +74,6 @@ ortam/kasada · sağlayıcı seçimi yöneticide · ücretli test yalnızca aç�
 | F2a | **Insights toplayıcı** (`performance_snapshots`) | M | P8a | ✅ TAMAMLANDI — Upload-Post salt-okuma; per-post metrik + hesap özeti; `/analytics` paneli; Celery beat (6 saat) |
 | F2b | **Hafıza güncelleme** (beğeni/ret + insights → ağırlık) | M | P3, F2a | ✅ (insights→hafıza: etkileşim>0 ise gerçek metrikten içgörü; beğeni/ret zaten P3'te) |
 | F2c | **Prompt/plan entegrasyonu** (en iyi/kötü örnekler, kontrollü) | S–M | F2b | ◐ Kısmî — içgörüler `brand_context`'e eklendi (brief/üretimi besler) |
-
-### Track 5 — SaaS (Faz 3)
-| ID | İş | Boyut | Bağımlılık | Not |
-|---|---|---|---|---|
-| F3a | **Tenant izolasyonu** tüm sorgularda + testleri | L | P1 | Sızıntı testleri |
-| F3b | **Faturalama** (aylık plan + kredi) | L | F3a | Ödeme sağlayıcı önce raporlanır |
-| F3c | **Meta Advanced Access** akışı (App Review + verification) | L | P8a | Uzun süreç |
-| F3d | **Yönetim paneli** (kullanım/hata/kota) | M | F3b | |
 
 ### Track 6 — UI cila
 | ID | İş | Boyut | Bağımlılık | Not |
@@ -186,3 +178,18 @@ strateji + gözetim + olay tetikleme + otonomi seviyeleri (yayın hep kapılı).
 - Onayla ya da düz cümleyle değişiklik iste; **onaysız yayın yok**.
 - Onaylı içerik zamanı gelince yayımlanır; hata düz dilde görünür ve tekrar denenebilir.
 - Aynı iş yerel ve (yönetici ayarı değişince) bulut metin sağlayıcısıyla çalışır.
+
+## YENİ YÖN (2026-12-08) — DE-AGENTIFY
+Karar: **agentic tamamen kaldırıldı.** Bu, kullanıcının kendi yönettiği bir
+**manuel araçtır**; çoklu müşteri firması tenant bazında ayrılır (hafıza/marka
+izolasyonu) ama **SaaS değildir** (faturalama/public kayıt yok).
+
+- ❌ Silinenler: agent orkestratör/direktör/planlayıcı, karar günlüğü, strateji/
+  otonomi, öz-değerlendirme, araç çağıran chatbot, otomatik topluluk cevabı,
+  öğrenme ağırlıkları, SaaS izleri.
+- ✅ Kalan AI: **(1)** üretimde ek prompt + AI arka plan (ComfyUI, insan yasağı),
+  **(2)** toplulukta **AI taslak** (insan onaylar), **(3)** tavsiye sohbeti
+  (işlem yapmaz), **(4)** kurulum/marka çıkarımı.
+- ✅ Manuel akış: Üretim (tur şablonu + ek prompt) → Onaylar → Yayın (kapılı) →
+  İstatistik. Takvim: sürükle-bırak taşıma + kitaplıktan bırakma.
+- ✅ Tenant: firma bazlı hafıza/marka ayrımı korunur (çok müşteri, tek operatör).

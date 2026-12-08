@@ -46,3 +46,22 @@ def update_status(
 ) -> CommunityRead:
     item = community_service.get_or_404(db, item_id)
     return CommunityRead.model_validate(community_service.set_status(db, item, data.status))
+
+
+@router.patch("/{item_id}/draft-text", response_model=CommunityRead)
+def set_draft_text(
+    item_id: uuid.UUID, data: DraftTextUpdate, db: Session = Depends(get_db)
+) -> CommunityRead:
+    """İnsanın yazdığı taslağı kaydeder (AI destekten bağımsız)."""
+    item = community_service.get_or_404(db, item_id)
+    item.draft_reply = data.text[:1000]
+    db.commit()
+    db.refresh(item)
+    return CommunityRead.model_validate(item)
+
+
+@router.post("/{item_id}/send", response_model=CommunityRead)
+def send_reply(item_id: uuid.UUID, db: Session = Depends(get_db)) -> CommunityRead:
+    """Onaylı taslağı gönderir (COMMUNITY_SEND_ENABLED kapısı + test profili)."""
+    item = community_service.get_or_404(db, item_id)
+    return CommunityRead.model_validate(community_service.send_reply(db, item))

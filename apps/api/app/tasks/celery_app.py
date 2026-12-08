@@ -17,11 +17,9 @@ celery_app = Celery(
     backend=settings.celery_result_backend,
     include=[
         "app.tasks.health",
-        "app.tasks.agent",
         "app.tasks.analytics",
         "app.tasks.brand_extract",
         "app.tasks.brief",
-        "app.tasks.community",
         "app.tasks.imagegen",
         "app.tasks.oneclick",
         "app.tasks.publishing",
@@ -41,18 +39,7 @@ celery_app.conf.update(
     worker_prefetch_multiplier=1,
     result_expires=60 * 60 * 24,
     beat_schedule={
-        # Haftalık dry-run planlama (Pazartesi 09:00). Yalnızca
-        # AGENT_WEEKLY_ENABLED=true ise iş yapar (görev başında kontrol eder).
-        "agent-weekly-planning": {
-            "task": "app.tasks.agent.weekly_planning",
-            "schedule": crontab(hour=9, minute=0, day_of_week=1),  # Pazartesi 09:00
-        },
-        # Günlük İçerik Direktörü döngüsü (08:00; AGENT_DIRECTOR_ENABLED ise).
-        "agent-director-daily": {
-            "task": "app.tasks.agent.director_daily",
-            "schedule": crontab(hour=8, minute=0),
-        },
-        # Zamanı gelen onaylı içerikleri yayınla (her 5 dakika; META_ENABLED ise).
+        # Zamanı gelen onaylı içerikleri yayınla (her 5 dakika; PUBLISHING_ENABLED ise).
         "publish-due": {
             "task": "app.tasks.publishing.publish_due",
             "schedule": crontab(minute="*/5"),
@@ -61,11 +48,6 @@ celery_app.conf.update(
         "analytics-collect": {
             "task": "app.tasks.analytics.collect_due",
             "schedule": crontab(minute=0, hour="*/6"),
-        },
-        # Yorum/DM çek + otomatik cevap (her 5 dk; COMMUNITY_AUTO_REPLY_ENABLED ise).
-        "community-sync": {
-            "task": "app.tasks.community.sync_auto_reply",
-            "schedule": crontab(minute="*/5"),
         },
     },
 )

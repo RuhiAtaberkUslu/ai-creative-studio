@@ -115,7 +115,7 @@ def test_project_hero_uses_uploaded_image(session, tmp_path) -> None:
 
     from PIL import Image
 
-    from app.agent import tools
+    from app.services.design import project_hero_bytes
     from app.schemas.project import ProjectCreate
     from app.services import project as project_service
     from app.services.media import save_upload
@@ -131,5 +131,5 @@ def test_project_hero_uses_uploaded_image(session, tmp_path) -> None:
         session, storage, data=buf.getvalue(), filename="gercek_foto.png",
         content_type="image/png", origin="uploaded", project_id=project.id,
     )
-    hero = tools.project_hero(session, storage, project.id)
+    hero = project_hero_bytes(session, storage, project.id)
     assert hero is not None

@@ -116,7 +116,6 @@ def collect_due(db: Session, *, limit: int = 20) -> int:
         .limit(limit)
     ).scalars().all()
     total = 0
-    projects: set[uuid.UUID] = set()
     for approval in rows:
         if (approval.meta or {}).get("publisher") != "upload-post":
             continue
@@ -128,18 +127,6 @@ def collect_due(db: Session, *, limit: int = 20) -> int:
             continue
         if created:
             total += len(created)
-            pid = _approval_project(db, approval)
-            if pid:
-                projects.add(pid)
-    # Öğrenme: yeni metriklerden ağırlık çıkar (planı besler).
-    if projects:
-        from app.services import learning
-
-        for pid in projects:
-            try:
-                learning.update_learning(db, pid)
-            except Exception:  # noqa: BLE001 - öğrenme hatası toplamayı bozmasın
-                continue
     return total
 
 

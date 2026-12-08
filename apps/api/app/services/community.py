@@ -213,7 +213,7 @@ def draft_reply(db: Session, item: CommunityItem, *, provider=None) -> Community
 
 
 def set_status(db: Session, item: CommunityItem, status: str) -> CommunityItem:
-    if status in {"new", "drafted", "approved", "sent", "ignored", "needs_human", "resolved"}:
+    if status in {"new", "drafted", "approved", "sent", "ignored"}:
         item.status = status
         db.commit()
         db.refresh(item)
@@ -255,72 +255,3 @@ def send_reply(db: Session, item: CommunityItem, *, client=None) -> CommunityIte
     db.commit()
     db.refresh(item)
     return item
-
-
-_HANDOVER_KEYWORDS = [
-    "iade", "geri ödeme", "geri odeme", "şikayet", "sikayet", "rezervasyon", "ödeme",
-    "odeme", "fatura", "iptal", "acil", "avukat", "dava", "hukuk", "pazarlık", "pazarlik",
-    "indirim", "kaza", "sağlık", "saglik", "alerji", "kişisel veri", "kvkk", "para",
-]
-
-
-def classify(db: Session, item: CommunityItem, *, provider=None) -> dict:
-    """Mesajı triyaj eder: otomatik mi, insana devir mi?"""
-    text = (item.text or "").lower()
-    for keyword in _HANDOVER_KEYWORDS:
-        if keyword in text:
-            return {"auto": False, "reason": f"hassas konu: {keyword}"}
-    from app.providers import text_provider_for_brain
-    from app.services.brief import extract_json
-
-    provider = provider or text_provider_for_brain()
-    system = "Sen bir triyaj asistanısın. Yalnızca JSON döndür."
-    user = (
-        f"Mesaj ({item.kind}): {item.text}\n\n"
-        "Bu mesaj OTOMATİK cevaplanabilir mi?\n"
-        "- Basit teşekkür/övgü/genel bilgi sorusu → auto: true\n"
-        "- Rezervasyon, ödeme, iade, şikayet, hukuki/acil, özel veya kişisel talep → auto: false\n"
-        'Yanıt SADECE JSON: {"auto": true|false, "reason": "kısa açıklama"}'
-    )
-    try:
-        result = provider.generate(user, system=system, temperature=0.1, json_format=True)
-        data = extract_json(result.text)
-        return {"auto": bool(data.get("auto", False)), "reason": str(data.get("reason") or "")[:140]}
-    except Exception:  # noqa: BLE001 - belirsizse insana devret
-        return {"auto": False, "reason": "sınıflandırma belirsiz → insana devret"}
-
-
-def auto_reply_new(
-    db: Session, project_id: uuid.UUID, *, client=None, provider=None
-) -> dict:
-    """Yeni yorum/DM'lere asistanın yazdığı cevabı OTOMATİK gönderir.
-
-    Triyaj: basit mesajlar otomatik cevaplanır; **devir gerektirenler** (şikayet,
-    rezervasyon, ödeme, hukuki…) otomatik CEVAPLANMAZ, ``needs_human`` olarak
-    işaretlenir (gerçek insan devri).
-    """
-    settings = get_settings()
-    if not settings.community_auto_reply_enabled:
-        return {"replied": 0, "escalated": 0, "skipped": "auto_reply_disabled"}
-    client = client or get_upload_post_publisher()
-    new_items = list_items(db, project_id=project_id, status="new", limit=20)
-    replied = 0
-    escalated = 0
-    errors: list[str] = []
-    for item in new_items:
-        verdict = classify(db, item, provider=provider)
-        if not verdict["auto"]:
-            item.status = "needs_human"
-            item.meta = {**(item.meta or {}), "handover_reason": verdict["reason"]}
-            db.commit()
-            escalated += 1
-            continue
-        try:
-            draft_reply(db, item, provider=provider)
-            set_status(db, item, "approved")
-            send_reply(db, item, client=client)
-            replied += 1
-        except AppError as exc:
-            errors.append(str(exc)[:120])
-            continue
-    return {"replied": replied, "escalated": escalated, "errors": errors[:3]}

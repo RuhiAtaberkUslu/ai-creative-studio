@@ -83,12 +83,7 @@ class Settings(BaseSettings):
     # --- Maliyet takibi ---
     cost_tracking_enabled: bool = True
 
-    # --- Agent (orkestratör) ---
-    agent_max_items: int = 6          # plan başına en fazla görev
-    agent_horizon_days: int = 7       # planlama ufku
-    agent_weekly_enabled: bool = False  # haftalık otomatik dry-run planlama
-    agent_director_enabled: bool = False  # günlük İçerik Direktörü döngüsü (otonomiye göre)
-    agent_reflection_enabled: bool = True  # plan sonrası 1 tur öz-değerlendirme (denetim)
+    # --- Video/Reels manuel üretim ---
     agent_reel_generate_scenes: bool = True  # reel videosu: her sahne ayrı AI görsel (zengin, yavaş)
 
     # --- İçerik/marka varsayılanları (Track 0 kararları) ---
@@ -119,10 +114,8 @@ class Settings(BaseSettings):
     publishing_test_user: str = ""
 
     # --- Topluluk (yorum/DM) ---
-    # Okuma + taslak serbest; GÖNDERME varsayılan KAPALI (insan onayı + bayrak).
+    # Okuma + AI taslak serbest; GÖNDERME varsayılan KAPALI (insan onayı + bayrak).
     community_send_enabled: bool = False
-    # Otomatik cevap: yeni yorum/DM gelince asistan yazıp OTOMATİK gönderir.
-    community_auto_reply_enabled: bool = False
 
     # --- Faz 2: İstatistik (SALT-OKUMA) ---
     # Yayınlanan içeriğin platform metriklerini periyodik topla. Hiçbir yazma

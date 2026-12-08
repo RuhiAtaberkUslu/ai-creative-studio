@@ -4,16 +4,18 @@ type Item = { name: string; href: string | null };
 type Group = { label: string; items: Item[] };
 
 const GROUPS: Group[] = [
-  { label: "Kontrol", items: [{ name: "Asistan", href: "/chat" }, { name: "Panel", href: "/" }, { name: "Kurulum", href: "/setup" }, { name: "Kontrol Odası", href: "/agent" }] },
+  { label: "Kontrol", items: [{ name: "Panel", href: "/" }, { name: "Kurulum", href: "/setup" }] },
   {
     label: "İçerik",
     items: [
-      { name: "İçerik Stüdyosu", href: "/content" },
+      { name: "Üretim", href: "/produce" },
       { name: "Takvim", href: "/calendar" },
       { name: "Onaylar", href: "/approvals" },
       { name: "İstatistik", href: "/analytics" },
+      { name: "Topluluk", href: "/community" },
     ],
   },
+  { label: "Yardım", items: [{ name: "Asistan", href: "/chat" }] },
   { label: "Marka", items: [{ name: "Marka", href: "/brands" }] },
   { label: "Kitaplık", items: [{ name: "Medya", href: "/media" }] },
   {
