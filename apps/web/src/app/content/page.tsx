@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { AgentPanel } from "@/components/agent-panel";
 import { StudioSidebar } from "@/components/studio-sidebar";
+import { PageHeader, Skeleton } from "@/components/ui";
 import { serverGet } from "@/lib/api";
 
 type AgentRun = {
@@ -63,17 +64,12 @@ export default function ContentPage() {
     <div className="flex min-h-screen">
       <StudioSidebar active="/content" />
       <main className="flex-1 p-8">
-        <header className="mb-6">
-          <h1 className="text-2xl font-semibold">İçerik Stüdyosu</h1>
-          <p className="mt-1 text-sm text-muted">
-            Hedefini yaz; sistem planı çıkarır, sen onaylarsan taslakları üretir.
-            Hiçbir içerik onay olmadan yayımlanmaz.
-          </p>
-        </header>
-
+        <PageHeader
+          title="İçerik Stüdyosu"
+          subtitle="Hedefini yaz; sistem planı çıkarır, sen onaylarsan taslakları üretir. Hiçbir içerik onay olmadan yayımlanmaz."
+        />
         <AgentPanel />
-
-        <Suspense fallback={<div className="mt-8 h-24 animate-pulse rounded-xl bg-surface" />}>
+        <Suspense fallback={<Skeleton className="mt-8 h-24" />}>
           <RecentRuns />
         </Suspense>
       </main>

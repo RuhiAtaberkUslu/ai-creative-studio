@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { BrandCreateForm } from "@/components/brand-create-form";
+import { PageHeader, EmptyState } from "@/components/ui";
 import { StudioSidebar } from "@/components/studio-sidebar";
 import { mediaContentUrl, serverGet } from "@/lib/api";
 
@@ -70,9 +71,7 @@ async function BrandList() {
 
   if (brands.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-muted">
-        Henüz marka yok. Yukarıdaki formdan ilk markanı oluştur.
-      </p>
+      <EmptyState title="Henüz marka yok. Yukarıdaki formdan ilk markanı oluştur." />
     );
   }
 
@@ -100,12 +99,10 @@ export default function BrandsPage() {
     <div className="flex min-h-screen">
       <StudioSidebar active="/brands" />
       <main className="flex-1 p-8">
-        <header className="mb-6">
-          <h1 className="text-2xl font-semibold">Brand Intelligence</h1>
-          <p className="mt-1 text-sm text-muted">
-            Sistemin marka hafızası. AI üretimden önce bu bilgileri kullanır.
-          </p>
-        </header>
+        <PageHeader
+          title="Brand Intelligence"
+          subtitle="Sistemin marka hafızası. AI üretimden önce bu bilgileri kullanır."
+        />
 
         <div className="mb-8 max-w-xl">
           <BrandCreateForm />

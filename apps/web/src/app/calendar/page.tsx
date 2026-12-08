@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { PreviewLink } from "@/components/preview-link";
 import { StudioSidebar } from "@/components/studio-sidebar";
+import { Badge, Card, PageHeader, Skeleton, statusTone } from "@/components/ui";
 import { mediaContentUrl, serverGet } from "@/lib/api";
 
 type CalendarItem = {
@@ -34,6 +35,10 @@ const STATUS: Record<string, { label: string; chip: string }> = {
   published: { label: "Yayınlandı", chip: "bg-success/15 text-success" },
   failed: { label: "Hata", chip: "bg-danger/15 text-danger" },
 };
+
+const STATUS_LABEL: Record<string, string> = Object.fromEntries(
+  Object.entries(STATUS).map(([k, v]) => [k, v.label]),
+);
 
 const WEEKDAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const MONTHS = ["", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
@@ -175,27 +180,31 @@ async function CalendarGrid({ month, day }: { month: string; day: string }) {
         </div>
       </div>
 
-      <section className="rounded-xl border border-border bg-surface p-4">
-        <h2 className="mb-3 text-sm font-semibold">
+      <Card>
+        <h2 className="mb-4 text-sm font-semibold">
           {(() => {
             const d = new Date(`${selected}T00:00:00`);
             return `${d.getDate()} ${MONTHS[d.getMonth() + 1]} — ${
               ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"][(d.getDay() + 6) % 7]
             }`;
           })()}
+          {selectedItems.length ? (
+            <span className="ml-2 text-xs font-normal text-muted">
+              {selectedItems.length} içerik
+            </span>
+          ) : null}
         </h2>
         {selectedItems.length === 0 ? (
           <p className="text-sm text-muted">Bu günde içerik yok.</p>
         ) : (
           <ul className="space-y-2">
             {selectedItems.map((item) => {
-              const st = STATUS[item.status] ?? { label: item.status, chip: "bg-surface-2 text-muted" };
               const href = itemHref(item);
               const hasPreview = Boolean(item.design_id || item.meta?.video_id || item.approval_id);
               return (
                 <li
                   key={item.id}
-                  className="flex items-center gap-3 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm"
+                  className="flex items-center gap-3 rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-sm"
                 >
                   {item.preview_media_id ? (
                     <PreviewLink
@@ -209,7 +218,7 @@ async function CalendarGrid({ month, day }: { month: string; day: string }) {
                       <img
                         src={mediaContentUrl(item.preview_media_id)}
                         alt=""
-                        className="h-14 w-12 rounded-md border border-border object-cover"
+                        className="h-14 w-12 rounded-lg border border-border object-cover"
                       />
                     </PreviewLink>
                   ) : null}
@@ -221,7 +230,9 @@ async function CalendarGrid({ month, day }: { month: string; day: string }) {
                     ) : null}
                   </div>
                   <div className="flex shrink-0 items-center gap-3 text-xs">
-                    <span className={`rounded px-2 py-0.5 ${st.chip}`}>{st.label}</span>
+                    <Badge tone={statusTone(item.status)}>
+                      {STATUS_LABEL[item.status] ?? item.status}
+                    </Badge>
                     {hasPreview ? (
                       <PreviewLink
                         designId={item.design_id ?? undefined}
@@ -244,7 +255,7 @@ async function CalendarGrid({ month, day }: { month: string; day: string }) {
             })}
           </ul>
         )}
-      </section>
+      </Card>
     </div>
   );
 }
@@ -258,21 +269,19 @@ export default async function CalendarPage(props: PageProps<"/calendar">) {
     <div className="flex min-h-screen">
       <StudioSidebar active="/calendar" />
       <main className="flex-1 p-8">
-        <header className="mb-6 flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">Takvim</h1>
-            <p className="mt-1 text-sm text-muted">
-              Aylık içerik takvimi. Bir güne tıklayıp o günün içeriklerini gör.
-            </p>
-          </div>
-          <Link
-            href="/content"
-            className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-fg"
-          >
-            İçerik Stüdyosu →
-          </Link>
-        </header>
-        <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-surface" />}>
+        <PageHeader
+          title="Takvim"
+          subtitle="Aylık içerik takvimi — bir güne tıkla, o günün içeriklerini gör."
+          action={
+            <Link
+              href="/chat"
+              className="rounded-lg bg-accent px-3.5 py-2 text-sm font-medium text-accent-fg"
+            >
+              Asistana git
+            </Link>
+          }
+        />
+        <Suspense fallback={<Skeleton className="h-96" />}>
           <CalendarGrid month={month ?? ""} day={day} />
         </Suspense>
       </main>

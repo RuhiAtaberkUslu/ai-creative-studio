@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { MotionRenderButton } from "@/components/motion-render-button";
 import { SceneControls } from "@/components/scene-controls";
+import { PageHeader, Skeleton, EmptyState } from "@/components/ui";
 import { StudioSidebar } from "@/components/studio-sidebar";
 import { mediaContentUrl, serverGet } from "@/lib/api";
 
@@ -104,9 +105,7 @@ async function VideoList() {
   }
   if (videos.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-muted">
-        Henüz storyboard yok. Bir projede kampanyadan &quot;Storyboard&quot; üret.
-      </p>
+      <EmptyState title="Henüz storyboard yok. Bir projede kampanyadan &quot;Storyboard&quot; üret." />
     );
   }
   return (
@@ -123,14 +122,12 @@ export default function VideosPage() {
     <div className="flex min-h-screen">
       <StudioSidebar active="/videos" />
       <main className="flex-1 p-8">
-        <header className="mb-6">
-          <h1 className="text-2xl font-semibold">Videolar & Storyboard</h1>
-          <p className="mt-1 text-sm text-muted">
-            Tur verisinden üretilen sahne planları. Görsel/video üretimi sağlayıcı
-            bağlandığında aynı sahnelere uygulanır.
-          </p>
-        </header>
-        <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-surface" />}>
+        <PageHeader
+          title="Videolar & Storyboard"
+          subtitle="Tur verisinden üretilen sahne planları. Görsel/video üretimi sağlayıcı
+            bağlandığında aynı sahnelere uygulanır."
+        />
+        <Suspense fallback={<Skeleton className="h-40" />}>
           <VideoList />
         </Suspense>
       </main>

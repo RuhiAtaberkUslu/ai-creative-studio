@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { PageHeader, EmptyState } from "@/components/ui";
 import { StudioSidebar } from "@/components/studio-sidebar";
 import { mediaContentUrl, serverGet } from "@/lib/api";
 
@@ -68,13 +69,7 @@ async function DesignGrid({ status }: { status: string }) {
 
   if (designs.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-muted">
-        Bu filtrede tasarım yok.{" "}
-        <Link href="/studio" className="text-accent hover:underline">
-          Tasarım Stüdyosu
-        </Link>
-        &apos;ndan oluştur.
-      </p>
+      <EmptyState title="Bu filtrede tasarım yok — Tasarım Stüdyosundan oluştur." />
     );
   }
 
@@ -95,12 +90,10 @@ export default async function DesignsPage(props: PageProps<"/designs">) {
     <div className="flex min-h-screen">
       <StudioSidebar active="/designs" />
       <main className="flex-1 p-8">
-        <header className="mb-4">
-          <h1 className="text-2xl font-semibold">Tasarımlar</h1>
-          <p className="mt-1 text-sm text-muted">
-            Şablonlarla üretilmiş tüm postlar. Orijinal ve AI dosyalardan ayrı tutulur.
-          </p>
-        </header>
+        <PageHeader
+          title="Tasarımlar"
+          subtitle="Şablonlarla üretilmiş tüm postlar. Orijinal ve AI dosyalardan ayrı tutulur."
+        />
 
         <div className="mb-6 flex flex-wrap items-center gap-1 text-xs">
           <span className="mr-1 text-muted">Durum:</span>

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { AnalyticsRefresh } from "@/components/analytics-refresh";
 import { StudioSidebar } from "@/components/studio-sidebar";
+import { Card, EmptyState, PageHeader, Skeleton, Stat } from "@/components/ui";
 import { mediaContentUrl, serverGet } from "@/lib/api";
 
 type Snapshot = {
@@ -63,14 +64,14 @@ function MetricGrid({ metrics }: { metrics: Record<string, unknown> }) {
 function SummaryCard({ summary }: { summary: Summary | null }) {
   if (summary === null) {
     return (
-      <div className="rounded-xl border border-dashed border-border bg-surface p-4 text-sm text-muted">
+      <Card className="border-dashed text-sm text-muted">
         Hesap özeti alınamadı. (Upload-Post yapılandırması veya erişimi gerekli.)
-      </div>
+      </Card>
     );
   }
   const raw = summary.raw;
   return (
-    <div className="rounded-xl border border-border bg-surface p-4">
+    <Card>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-sm font-medium">
           Hesap özeti · @{String(raw.profile_username ?? "—")}
@@ -79,34 +80,28 @@ function SummaryCard({ summary }: { summary: Summary | null }) {
           {String(raw.start_date ?? "")} — {String(raw.end_date ?? "")}
         </p>
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div className="rounded-lg border border-border bg-surface-2 px-3 py-2">
-          <p className="text-[10px] uppercase tracking-wide text-muted">Toplam görüntüleme</p>
-          <p className="text-lg font-semibold">{fmt(raw.views_total)}</p>
-        </div>
-        <div className="rounded-lg border border-border bg-surface-2 px-3 py-2">
-          <p className="text-[10px] uppercase tracking-wide text-muted">Toplam gösterim</p>
-          <p className="text-lg font-semibold">{fmt(raw.total_impressions)}</p>
-        </div>
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Toplam görüntüleme" value={fmt(raw.views_total)} />
+        <Stat label="Toplam gösterim" value={fmt(raw.total_impressions)} />
       </div>
-      <p className="mt-2 text-[11px] text-muted">
+      <p className="mt-3 text-[11px] text-muted">
         Kaynak: Upload-Post (salt-okuma). Değerler platformdan gerçek zamanlı gelir.
       </p>
-    </div>
+    </Card>
   );
 }
 
 function PostCard({ approval, analytics }: { approval: Approval; analytics: ApprovalAnalytics | null }) {
   const snapshot = analytics?.snapshots?.[0] ?? null;
   return (
-    <div className="rounded-xl border border-border bg-surface p-4">
-      <div className="flex items-start gap-3">
+    <Card>
+      <div className="flex items-start gap-4">
         {approval.subject_media_id ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={mediaContentUrl(approval.subject_media_id)}
             alt="İçerik"
-            className="h-20 w-16 shrink-0 rounded-lg border border-border object-cover"
+            className="h-24 w-[4.5rem] shrink-0 rounded-xl border border-border object-cover"
           />
         ) : null}
         <div className="min-w-0 flex-1">
@@ -147,7 +142,7 @@ function PostCard({ approval, analytics }: { approval: Approval; analytics: Appr
           )}
         </div>
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -189,13 +184,15 @@ async function AnalyticsBody() {
       <SummaryCard summary={summary} />
 
       {approvals.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-muted">
-          Henüz yayınlanmış içerik yok. Onaylanan bir içeriği yayınlayınca metrikler burada görünür.
-        </p>
+        <EmptyState
+          title="Henüz yayınlanmış içerik yok"
+          body="Onaylanan bir içerik yayınlandığında metrikleri burada görünür — gerçek veri, tahmin yok."
+        />
       ) : (
         <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">
-            Yayınlanan içerikler ({approvals.length})
+          <h2 className="mb-3 text-sm font-semibold">
+            Yayınlanan içerikler
+            <span className="ml-1.5 text-xs font-normal text-muted">{approvals.length}</span>
           </h2>
           <div className="space-y-3">
             {rows.map(({ approval, analytics }) => (
@@ -213,16 +210,12 @@ export default function AnalyticsPage() {
     <div className="flex min-h-screen">
       <StudioSidebar active="/analytics" />
       <main className="flex-1 p-8">
-        <header className="mb-6 flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold">İstatistik</h1>
-            <p className="mt-1 text-sm text-muted">
-              Yayınlanan içeriklerin gerçek performansı (salt-okuma). Veriler platformdan çekilir.
-            </p>
-          </div>
-          <AnalyticsRefresh />
-        </header>
-        <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-surface" />}>
+        <PageHeader
+          title="İstatistik"
+          subtitle="Yayınlanan içeriklerin gerçek performansı — platformdan çekilir, tahmin yok."
+          action={<AnalyticsRefresh />}
+        />
+        <Suspense fallback={<Skeleton className="h-40" />}>
           <AnalyticsBody />
         </Suspense>
       </main>

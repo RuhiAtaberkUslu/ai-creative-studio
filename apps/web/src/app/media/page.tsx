@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { MediaDeleteButton } from "@/components/media-delete-button";
+import { PageHeader, EmptyState } from "@/components/ui";
 import { StudioSidebar } from "@/components/studio-sidebar";
 import { mediaContentUrl, serverGet } from "@/lib/api";
 
@@ -179,9 +180,7 @@ async function MediaGrid({ origin, category }: { origin: string; category: strin
 
   if (items.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-muted">
-        Bu filtrede sonuç yok.
-      </p>
+      <EmptyState title="Bu filtrede sonuç yok." />
     );
   }
 
@@ -203,12 +202,10 @@ export default async function MediaPage(props: PageProps<"/media">) {
     <div className="flex min-h-screen">
       <StudioSidebar active="/media" />
       <main className="flex-1 p-8">
-        <header className="mb-4">
-          <h1 className="text-2xl font-semibold">Medya</h1>
-          <p className="mt-1 text-sm text-muted">
-            Tüm görseller tek yerde. Doğrudan editörde düzenleyebilir ya da silebilirsin.
-          </p>
-        </header>
+        <PageHeader
+          title="Medya"
+          subtitle="Tüm görseller tek yerde. Doğrudan editörde düzenleyebilir ya da silebilirsin."
+        />
 
         <FilterChips origin={origin} category={category} />
 

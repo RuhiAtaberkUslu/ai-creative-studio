@@ -38,24 +38,26 @@ export function StudioSidebar({ active }: { active: string }) {
         </p>
       </div>
 
-      <nav className="flex-1 space-y-4 overflow-y-auto p-3">
+      <nav className="flex-1 space-y-5 overflow-y-auto p-3">
         {GROUPS.map((group) => (
           <div key={group.label}>
-            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-widest text-muted/70">
+            <p className="px-3 pb-1.5 text-[10px] font-medium uppercase tracking-widest text-muted/60">
               {group.label}
             </p>
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               {group.items.map((item) => {
                 const base =
-                  "flex items-center justify-between rounded-lg px-3 py-2 text-sm transition-colors";
+                  "flex items-center rounded-lg px-3 py-2 text-sm transition-colors";
                 if (!item.href) {
                   return (
                     <div
                       key={item.name}
-                      className={`${base} cursor-default text-muted/50`}
+                      className={`${base} cursor-default text-muted/40`}
                     >
                       <span>{item.name}</span>
-                      <span className="text-[10px] uppercase tracking-wide">yakında</span>
+                      <span className="ml-auto text-[10px] uppercase tracking-wide">
+                        yakında
+                      </span>
                     </div>
                   );
                 }
@@ -64,13 +66,22 @@ export function StudioSidebar({ active }: { active: string }) {
                   <Link
                     key={item.name}
                     href={item.href}
+                    aria-current={isActive ? "page" : undefined}
                     className={`${base} ${
                       isActive
-                        ? "bg-accent text-accent-fg"
-                        : "text-muted hover:bg-surface-2 hover:text-foreground"
+                        ? "bg-surface-2 font-medium text-foreground"
+                        : "text-muted hover:bg-surface-2/60 hover:text-foreground"
                     }`}
                   >
-                    <span>{item.name}</span>
+                    {isActive ? (
+                      <span
+                        className="mr-2.5 h-4 w-0.5 shrink-0 rounded-full bg-accent"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <span className="mr-3 h-1 w-0.5 shrink-0" aria-hidden="true" />
+                    )}
+                    {item.name}
                   </Link>
                 );
               })}

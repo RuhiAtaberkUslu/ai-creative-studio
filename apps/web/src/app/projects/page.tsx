@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { ProjectCreateForm } from "@/components/project-create-form";
+import { PageHeader, EmptyState } from "@/components/ui";
 import { StudioSidebar } from "@/components/studio-sidebar";
 import { serverGet } from "@/lib/api";
 
@@ -46,9 +47,7 @@ async function ProjectList() {
   }
   if (projects.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-muted">
-        Henüz proje yok. Yukarıdan ilk projeni oluştur.
-      </p>
+      <EmptyState title="Henüz proje yok. Yukarıdan ilk projeni oluştur." />
     );
   }
 
@@ -87,12 +86,10 @@ export default function ProjectsPage() {
     <div className="flex min-h-screen">
       <StudioSidebar active="/projects" />
       <main className="flex-1 p-8">
-        <header className="mb-6">
-          <h1 className="text-2xl font-semibold">Projeler & Turlar</h1>
-          <p className="mt-1 text-sm text-muted">
-            Tur bilgileri burada girilir ve AI tarafından asla değiştirilmez.
-          </p>
-        </header>
+        <PageHeader
+          title="Projeler & Turlar"
+          subtitle="Tur bilgileri burada girilir ve AI tarafından asla değiştirilmez."
+        />
 
         <div className="mb-8 max-w-3xl">
           <ProjectCreateForm />
