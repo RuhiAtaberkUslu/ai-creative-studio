@@ -953,5 +953,79 @@ function CardView({
     );
   }
 
+  if (card.type === "media") {
+    const items = (card.items as { media_id: string }[]) ?? [];
+    return (
+      <div className={shell}>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Üretilen Görseller</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {items.map((m, i) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={i}
+              src={mediaContentUrl(m.media_id)}
+              alt=""
+              className="h-24 w-24 rounded-lg border border-border object-cover"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).style.display = "none";
+              }}
+            />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (card.type === "text") {
+    return (
+      <div className={shell}>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+          {String(card.title ?? "Metin")}
+        </p>
+        <p className="mt-1.5 whitespace-pre-wrap text-foreground/95">{String(card.text ?? "")}</p>
+      </div>
+    );
+  }
+
+  if (card.type === "jobs") {
+    const items = (card.items as { type: string; status: string; progress: number; stage: string | null }[]) ?? [];
+    return (
+      <div className={shell}>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Arka Plan İşleri</p>
+        <ul className="mt-2 space-y-1">
+          {items.map((j, i) => (
+            <li key={i} className="flex items-baseline justify-between gap-3">
+              <span className="truncate">{j.type} · {j.stage ?? ""}</span>
+              <span className="shrink-0 text-[10px] uppercase tracking-wide text-muted">
+                {j.status} %{j.progress}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
+  if (card.type === "activity") {
+    const items = (card.items as { action: string; entity_type: string | null; at: string | null }[]) ?? [];
+    return (
+      <div className={shell}>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Son İşlemler</p>
+        <ul className="mt-2 space-y-1">
+          {items.map((a, i) => (
+            <li key={i} className="flex items-baseline justify-between gap-3">
+              <span className="truncate">
+                {a.action} <span className="text-muted">{a.entity_type ?? ""}</span>
+              </span>
+              <span className="shrink-0 tabular-nums text-[10px] text-muted">
+                {a.at ? new Date(a.at).toLocaleString("tr-TR") : ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
   return null;
 }

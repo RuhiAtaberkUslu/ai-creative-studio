@@ -138,3 +138,63 @@ def preview_media_id(db: Session, item: CalendarItem) -> uuid.UUID | None:
         video = db.get(Video, uuid.UUID(str(video_id)))
         return video.output_file_id if video else None
     return None
+
+
+def get_item(db: Session, item_id: uuid.UUID) -> CalendarItem | None:
+    return db.get(CalendarItem, item_id)
+
+
+def create_item(
+    db: Session,
+    *,
+    project_id: uuid.UUID | None,
+    kind: str,
+    scheduled_for: _dt.date | None = None,
+    note: str | None = None,
+    format: str | None = None,
+    tour_id: uuid.UUID | None = None,
+    status: str = "planned",
+) -> CalendarItem:
+    item = CalendarItem(
+        tenant_id=tenant_id_for_project(db, project_id) if project_id else None,
+        project_id=project_id,
+        tour_id=tour_id,
+        kind=kind or "poster",
+        format=format,
+        scheduled_for=scheduled_for or _dt.date.today(),
+        status=status,
+        source="manual",
+        note=note,
+        meta={},
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+def update_item(
+    db: Session,
+    item: CalendarItem,
+    *,
+    scheduled_for: _dt.date | None = None,
+    kind: str | None = None,
+    note: str | None = None,
+    status: str | None = None,
+) -> CalendarItem:
+    if scheduled_for is not None:
+        item.scheduled_for = scheduled_for
+    if kind is not None:
+        item.kind = kind
+    if note is not None:
+        item.note = note
+    if status is not None:
+        item.status = status
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+def delete_item(db: Session, item: CalendarItem) -> None:
+    db.delete(item)
+    db.commit()

@@ -78,3 +78,60 @@ def test_generate_design_tool(session: Session, project, monkeypatch) -> None:
     )
     assert r["card"]["type"] == "approvals"
     assert "onaya" in r["summary"].lower()
+
+
+def test_registry_has_many_tools() -> None:
+    names = {s["function"]["name"] for s in tools_registry.schemas()}
+    assert len(names) >= 35
+    for expected in [
+        "generate_image", "generate_caption", "make_reel", "regenerate_design",
+        "add_calendar_item", "reschedule_item", "delete_calendar_item",
+        "set_brand_voice", "set_strategy", "run_director", "recent_activity",
+        "refresh_metrics", "list_approvals", "list_jobs", "create_tour",
+        "update_tour", "publish_approval",
+    ]:
+        assert expected in names
+
+
+def test_create_tour_calendar_and_reschedule(session: Session, project) -> None:
+    r = tools_registry.execute(
+        session, project.id, "create_tour",
+        {"name": "Kapadokya", "destination": "Nevşehir", "price": 12500, "duration_days": 2},
+    )
+    assert "Kapadokya" in r["summary"]
+    assert r["card"]["type"] == "tour"
+
+    r2 = tools_registry.execute(
+        session, project.id, "add_calendar_item", {"date": "2026-12-20", "kind": "story"}
+    )
+    assert r2["card"]["type"] == "calendar"
+    item_id = r2["data"]["item_id"]
+
+    r3 = tools_registry.execute(
+        session, project.id, "reschedule_item", {"item_id": item_id, "date": "2026-12-22"}
+    )
+    assert r3["card"] is None
+
+    r4 = tools_registry.execute(session, project.id, "get_calendar", {"days": 90})
+    assert any("id" in it for it in r4["data"]["items"])
+
+
+def test_generate_caption(session: Session, project) -> None:
+    tour = Tour(project_id=project.id, name="Test Turu")
+    session.add(tour)
+    session.commit()
+    r = tools_registry.execute(session, project.id, "generate_caption", {"tour_id": str(tour.id)})
+    assert r["card"]["type"] == "text"
+
+
+def test_set_strategy_and_brand_voice(session: Session, project) -> None:
+    r = tools_registry.execute(session, project.id, "set_strategy", {"autonomy": "L1"})
+    assert "strateji" in r["summary"].lower()
+    r2 = tools_registry.execute(session, project.id, "set_brand_voice", {"tone": "samimi"})
+    assert r2["card"] is None
+
+
+def test_refresh_and_lists(session: Session, project) -> None:
+    assert tools_registry.execute(session, project.id, "refresh_metrics", {})["card"] is None
+    assert tools_registry.execute(session, project.id, "list_approvals", {})["card"] is None
+    assert tools_registry.execute(session, project.id, "list_jobs", {})["card"] is None

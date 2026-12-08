@@ -349,6 +349,7 @@ def get_calendar(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
     )
     out = [
         {
+            "id": str(i.id),
             "date": i.scheduled_for.isoformat() if i.scheduled_for else None,
             "kind": i.kind, "format": i.format, "status": i.status,
             "design_id": str(i.design_id) if i.design_id else None,
@@ -528,6 +529,335 @@ def remember(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
     return {"summary": "Not marka hafızasına eklendi.", "card": None}
 
 
+def generate_image(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.services import imagegen
+
+    prompt = str(args.get("prompt") or "").strip()
+    if not prompt:
+        return {"summary": "Görsel için bir tanım (prompt) gerekli.", "card": None}
+    job = imagegen.create_image_job(
+        db, project_id=project_id, prompt=prompt, count=int(args.get("count") or 1)
+    )
+    imagegen.run_image_job(db, job.id)
+    media_ids = (job.result or {}).get("media_ids") or []
+    if not media_ids:
+        return {"summary": f"Görsel üretilemedi ({job.stage or job.status}).", "card": None}
+    return {
+        "summary": f"{len(media_ids)} görsel üretildi.",
+        "data": {"media_ids": media_ids},
+        "card": {"type": "media", "items": [{"media_id": m} for m in media_ids]},
+    }
+
+
+def generate_caption(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    import types
+
+    from app.models.project import Tour
+    from app.services.caption import build_caption
+
+    tour = db.get(Tour, uuid.UUID(str(args["tour_id"]))) if args.get("tour_id") else None
+    campaign = types.SimpleNamespace(name=(tour.name if tour else "Kampanya"))
+    text = build_caption(tour, campaign)
+    return {
+        "summary": "Caption (metin) hazır.",
+        "data": {"caption": text},
+        "card": {"type": "text", "title": "Önerilen caption", "text": text},
+    }
+
+
+def make_reel(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.agent.orchestrator import _render_reel_video
+    from app.models.project import Project, Tour
+    from app.services import approval as approval_service
+
+    project = db.get(Project, project_id) if project_id else None
+    if project is None:
+        return {"summary": "Proje yok.", "card": None}
+    tour = db.get(Tour, uuid.UUID(str(args["tour_id"]))) if args.get("tour_id") else None
+    video = _render_reel_video(
+        db, project, tour, generate_scenes=bool(args.get("generate_scenes", True))
+    )
+    approval = approval_service.submit_for_approval(
+        db, subject_type="video", subject_id=video.id
+    )
+    return {
+        "summary": "Reels hazır ve onaya gönderildi (yayınlanmadı).",
+        "data": {"video_id": str(video.id)},
+        "card": {"type": "approvals", "items": [_approval_item(db, approval)]},
+    }
+
+
+def regenerate_design(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.services import approval as approval_service
+    from app.services.design import get_design_or_404, regenerate_design as regen
+    from app.storage import get_storage
+
+    design = get_design_or_404(db, uuid.UUID(str(args["design_id"])))
+    new_design, _media = regen(db, get_storage(), design)
+    approval = approval_service.submit_for_approval(
+        db, subject_type="design", subject_id=new_design.id
+    )
+    return {
+        "summary": "Tasarım yeniden üretildi ve onaya gönderildi.",
+        "data": {"design_id": str(new_design.id)},
+        "card": {"type": "approvals", "items": [_approval_item(db, approval)]},
+    }
+
+
+def add_calendar_item(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    import datetime as _dt
+
+    from app.services import calendar as calendar_service
+
+    day = None
+    if args.get("date"):
+        try:
+            day = _dt.date.fromisoformat(str(args["date"]))
+        except ValueError:
+            day = None
+    item = calendar_service.create_item(
+        db, project_id=project_id, kind=args.get("kind") or "story",
+        scheduled_for=day, note=args.get("note"), format=args.get("format"),
+    )
+    return {
+        "summary": f"{item.scheduled_for} için {item.kind} eklendi.",
+        "data": {"item_id": str(item.id)},
+        "card": {"type": "calendar", "items": [{
+            "id": str(item.id),
+            "date": item.scheduled_for.isoformat() if item.scheduled_for else None,
+            "kind": item.kind, "status": item.status,
+        }]},
+    }
+
+
+def reschedule_item(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    import datetime as _dt
+
+    from app.services import calendar as calendar_service
+
+    item = calendar_service.get_item(db, uuid.UUID(str(args.get("item_id"))))
+    if item is None:
+        return {"summary": "Takvim öğesi bulunamadı.", "card": None}
+    day = None
+    if args.get("date"):
+        try:
+            day = _dt.date.fromisoformat(str(args["date"]))
+        except ValueError:
+            day = None
+    calendar_service.update_item(db, item, scheduled_for=day)
+    return {"summary": f"Öğe {item.scheduled_for} tarihine alındı.", "card": None}
+
+
+def delete_calendar_item(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.services import calendar as calendar_service
+
+    item = calendar_service.get_item(db, uuid.UUID(str(args.get("item_id"))))
+    if item is None:
+        return {"summary": "Takvim öğesi bulunamadı.", "card": None}
+    calendar_service.delete_item(db, item)
+    return {"summary": "Takvim öğesi silindi.", "card": None}
+
+
+def set_brand_voice(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.models.project import Project
+    from app.services.brand_memory import update_voice_profile
+
+    project = db.get(Project, project_id) if project_id else None
+    if project is None or not project.brand_id:
+        return {"summary": "Marka bağlı değil.", "card": None}
+    update_voice_profile(
+        db, project.brand_id, tone=args.get("tone"), summary=args.get("summary"),
+        status=args.get("status"),
+    )
+    return {"summary": "Marka sesi güncellendi.", "card": None}
+
+
+def set_strategy(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.services import strategy as strategy_service
+
+    if not project_id:
+        return {"summary": "Proje yok.", "card": None}
+    strategy_service.update_strategy(
+        db, project_id, autonomy=args.get("autonomy"), cadence=args.get("cadence"),
+        goals=args.get("goals"), kpis=args.get("kpis"),
+    )
+    return {"summary": "Strateji güncellendi.", "card": None}
+
+
+def run_director(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.agent import director
+
+    if not project_id:
+        return {"summary": "Proje yok.", "card": None}
+    run = director.start(db, project_id=project_id, goal=args.get("goal"), trigger="manual")
+    run = director.advance(db, run.id)
+    if run is None:
+        return {"summary": "Direktör çalıştı.", "card": None}
+    tasks = (run.plan or {}).get("tasks") or []
+    return {
+        "summary": f"Direktör turu tamamlandı (durum: {run.status}, {len(tasks)} görev).",
+        "data": {"run_id": str(run.id)},
+        "card": _plan_card(run),
+    }
+
+
+def recent_activity(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.models.approval import AuditLog
+
+    rows = db.execute(
+        select(AuditLog).order_by(AuditLog.created_at.desc()).limit(int(args.get("limit") or 10))
+    ).scalars().all()
+    items = [
+        {
+            "action": r.action, "entity_type": r.entity_type,
+            "at": r.created_at.isoformat() if r.created_at else None,
+        }
+        for r in rows
+    ]
+    return {
+        "summary": f"Son {len(items)} işlem kaydı." if items else "Kayıt yok.",
+        "data": {"items": items},
+        "card": {"type": "activity", "items": items} if items else None,
+    }
+
+
+def refresh_metrics(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.services import analytics
+
+    ids = _subject_ids(db, project_id)
+    if not ids:
+        return {"summary": "Metrik için yayınlanmış içerik yok.", "card": None}
+    approvals = db.execute(
+        select(Approval).where(Approval.subject_id.in_(ids), Approval.state == "published")
+    ).scalars().all()
+    total = 0
+    for approval in approvals:
+        try:
+            total += len(analytics.collect_approval(db, approval))
+        except Exception:  # noqa: BLE001 - tek içerik hatası akışı durdurmaz
+            continue
+    return {"summary": f"{total} metrik kaydı güncellendi.", "card": None}
+
+
+def list_approvals(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    ids = _subject_ids(db, project_id)
+    if not ids:
+        return {"summary": "Kayıt yok.", "card": None}
+    stmt = (
+        select(Approval).where(Approval.subject_id.in_(ids))
+        .order_by(Approval.created_at.desc()).limit(int(args.get("limit") or 10))
+    )
+    if args.get("state"):
+        stmt = stmt.where(Approval.state == str(args["state"]))
+    items = [_approval_item(db, a) for a in db.execute(stmt).scalars().all()]
+    return {
+        "summary": f"{len(items)} onay kaydı." if items else "Kayıt yok.",
+        "data": {"items": items},
+        "card": {"type": "approvals", "items": items} if items else None,
+    }
+
+
+def list_jobs(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.models.job import AIJob
+
+    stmt = select(AIJob).order_by(AIJob.created_at.desc()).limit(int(args.get("limit") or 8))
+    if project_id:
+        stmt = stmt.where(AIJob.project_id == project_id)
+    rows = db.execute(stmt).scalars().all()
+    items = [
+        {"id": str(j.id), "type": j.job_type, "status": j.status,
+         "progress": j.progress, "stage": j.stage}
+        for j in rows
+    ]
+    return {
+        "summary": f"{len(items)} iş kaydı." if items else "İş yok.",
+        "data": {"items": items},
+        "card": {"type": "jobs", "items": items} if items else None,
+    }
+
+
+def create_tour(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    import datetime as _dt
+    from decimal import Decimal
+
+    from app.models.project import Tour
+
+    name = str(args.get("name") or "").strip()
+    if not project_id or not name:
+        return {"summary": "Proje ve tur adı gerekli.", "card": None}
+    tour = Tour(
+        project_id=project_id, name=name[:200],
+        destination=args.get("destination"),
+        duration_days=args.get("duration_days"),
+        campaign_goal=args.get("campaign_goal"),
+    )
+    if args.get("price") is not None:
+        try:
+            tour.price = Decimal(str(args["price"]))
+            tour.currency = args.get("currency") or "TRY"
+        except Exception:  # noqa: BLE001
+            pass
+    if args.get("start_date"):
+        try:
+            tour.start_date = _dt.date.fromisoformat(str(args["start_date"]))
+        except ValueError:
+            pass
+    db.add(tour)
+    db.commit()
+    db.refresh(tour)
+    return {
+        "summary": f"Tur eklendi: {tour.name}",
+        "data": {"tour_id": str(tour.id)},
+        "card": {"type": "tour", "tour": {
+            "name": tour.name, "destination": tour.destination,
+            "duration_days": tour.duration_days,
+            "price": float(tour.price) if tour.price is not None else None,
+            "currency": tour.currency, "inclusions": [], "exclusions": [],
+            "itinerary_count": 0, "campaign_goal": tour.campaign_goal,
+        }},
+    }
+
+
+def update_tour(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    import datetime as _dt
+    from decimal import Decimal
+
+    from app.models.project import Tour
+
+    tour_id = args.get("tour_id")
+    if not tour_id:
+        return {"summary": "tour_id gerekli.", "card": None}
+    tour = db.get(Tour, uuid.UUID(str(tour_id)))
+    if tour is None:
+        return {"summary": "Tur bulunamadı.", "card": None}
+    if args.get("price") is not None:
+        try:
+            tour.price = Decimal(str(args["price"]))
+        except Exception:  # noqa: BLE001
+            pass
+    if args.get("start_date"):
+        try:
+            tour.start_date = _dt.date.fromisoformat(str(args["start_date"]))
+        except ValueError:
+            pass
+    if args.get("campaign_goal") is not None:
+        tour.campaign_goal = args.get("campaign_goal")
+    db.commit()
+    db.refresh(tour)
+    return {"summary": f"Tur güncellendi: {tour.name}", "card": None}
+
+
+def publish_approval(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.services import approval as approval_service
+    from app.services import publishing
+
+    approval = approval_service.get_or_404(db, uuid.UUID(str(args.get("approval_id"))))
+    result = publishing.publish_approval(db, approval)
+    if result.state == "published":
+        return {"summary": "İçerik yayınlandı.", "card": None}
+    return {"summary": f"Yayınlanamadı: {result.error or result.state}", "card": None}
+
+
 # --- kayıt defteri ---
 
 TOOLS: dict[str, dict] = {
@@ -542,7 +872,10 @@ TOOLS: dict[str, dict] = {
         "handler": list_pending_approvals,
     },
     "upcoming_holidays": {
-        "desc": "Yaklaşan özel günleri (resmî/dinî/temalı) listeler.",
+        "desc": (
+            "Yaklaşan RESMÎ/DİNÎ/TEMALI ÖZEL GÜNLERİ (tatiller, 'Dünya X Günü') listeler. "
+            "İÇERİK takvimi DEĞİLDİR; planlanmış içerikler için get_calendar kullan."
+        ),
         "params": {
             "type": "object",
             "properties": {"days": {"type": "integer", "description": "Kaç gün ileriye bakılsın"}},
@@ -663,7 +996,11 @@ TOOLS: dict[str, dict] = {
         "handler": get_tour,
     },
     "get_calendar": {
-        "desc": "Yaklaşan içerik takvimini listeler (tarih, tür, durum).",
+        "desc": (
+            "PROJENİN İÇERİK TAKVİMİNİ listeler (planlanmış gönderi/story/reel içerikleri, "
+            "tarih ve durumlarıyla). 'Bu hafta ne planladık / takvimde ne var?' için bunu kullan. "
+            "(Tatil/özel günler için upcoming_holidays.)"
+        ),
         "params": {
             "type": "object",
             "properties": {"days": {"type": "integer", "description": "Kaç gün ileri"}},
@@ -735,6 +1072,197 @@ TOOLS: dict[str, dict] = {
             "required": ["text"],
         },
         "handler": remember,
+    },
+    "generate_image": {
+        "desc": "Bir tanıma göre (prompt) yeni görsel(ler) üretir (yerel ComfyUI).",
+        "params": {
+            "type": "object",
+            "properties": {
+                "prompt": {"type": "string", "description": "İngilizce görsel tanımı"},
+                "count": {"type": "integer", "description": "Kaç görsel (varsayılan 1)"},
+            },
+            "required": ["prompt"],
+        },
+        "handler": generate_image,
+    },
+    "generate_caption": {
+        "desc": "Bir tur için gönderi metni (caption) üretir.",
+        "params": {
+            "type": "object",
+            "properties": {"tour_id": {"type": "string"}},
+            "required": [],
+        },
+        "handler": generate_caption,
+    },
+    "make_reel": {
+        "desc": "Bir tur için Reels videosu üretir ve onaya gönderir (yayınlanmaz).",
+        "params": {
+            "type": "object",
+            "properties": {
+                "tour_id": {"type": "string"},
+                "generate_scenes": {"type": "boolean", "description": "Sahne başına AI görsel (yavaş)"},
+            },
+            "required": [],
+        },
+        "handler": make_reel,
+    },
+    "regenerate_design": {
+        "desc": "Mevcut bir tasarımı aynı şablonla yeniden üretir ve onaya gönderir.",
+        "params": {
+            "type": "object",
+            "properties": {"design_id": {"type": "string"}},
+            "required": ["design_id"],
+        },
+        "handler": regenerate_design,
+    },
+    "add_calendar_item": {
+        "desc": (
+            "İçerik takvimine elle bir içerik ekler. Kullanıcı TARİH ve TÜR verdiyse hemen ekle; "
+            "gereksiz ek soru sorma (not opsiyoneldir)."
+        ),
+        "params": {
+            "type": "object",
+            "properties": {
+                "date": {"type": "string", "description": "YYYY-AA-GG"},
+                "kind": {"type": "string", "enum": ["poster", "story", "reel", "caption", "ad"]},
+                "note": {"type": "string"},
+                "format": {"type": "string"},
+            },
+            "required": ["date", "kind"],
+        },
+        "handler": add_calendar_item,
+    },
+    "reschedule_item": {
+        "desc": "Takvimdeki bir içeriğin tarihini değiştirir.",
+        "params": {
+            "type": "object",
+            "properties": {
+                "item_id": {"type": "string"},
+                "date": {"type": "string", "description": "YYYY-AA-GG"},
+            },
+            "required": ["item_id", "date"],
+        },
+        "handler": reschedule_item,
+    },
+    "delete_calendar_item": {
+        "desc": "Takvimden bir içeriği siler.",
+        "params": {
+            "type": "object",
+            "properties": {"item_id": {"type": "string"}},
+            "required": ["item_id"],
+        },
+        "handler": delete_calendar_item,
+    },
+    "set_brand_voice": {
+        "desc": "Markanın ses/ton profilini günceller (ton, özet).",
+        "params": {
+            "type": "object",
+            "properties": {
+                "tone": {"type": "string"},
+                "summary": {"type": "string"},
+                "status": {"type": "string", "enum": ["draft", "approved"]},
+            },
+            "required": [],
+        },
+        "handler": set_brand_voice,
+    },
+    "set_strategy": {
+        "desc": "Hesap stratejisini günceller (otonomi, haftalık kadans, hedefler).",
+        "params": {
+            "type": "object",
+            "properties": {
+                "autonomy": {"type": "string", "enum": ["L0", "L1", "L2"]},
+                "cadence": {"type": "object"},
+                "goals": {"type": "array"},
+                "kpis": {"type": "object"},
+            },
+            "required": [],
+        },
+        "handler": set_strategy,
+    },
+    "run_director": {
+        "desc": "İçerik Direktörü turunu çalıştırır (plan + otonomiye göre üretim).",
+        "params": {
+            "type": "object",
+            "properties": {"goal": {"type": "string"}},
+            "required": [],
+        },
+        "handler": run_director,
+    },
+    "recent_activity": {
+        "desc": "Sistemdeki son işlemleri (audit) listeler.",
+        "params": {
+            "type": "object",
+            "properties": {"limit": {"type": "integer"}},
+            "required": [],
+        },
+        "handler": recent_activity,
+    },
+    "refresh_metrics": {
+        "desc": "Yayınlanan içeriklerin metriklerini kaynağından yeniden çeker (salt-okuma).",
+        "params": {"type": "object", "properties": {}, "required": []},
+        "handler": refresh_metrics,
+    },
+    "list_approvals": {
+        "desc": "Onay kayıtlarını (tüm durumlar) listeler; duruma göre filtreleyebilir.",
+        "params": {
+            "type": "object",
+            "properties": {
+                "state": {"type": "string", "enum": ["in_review", "changes_requested", "approved", "scheduled", "published", "failed"]},
+                "limit": {"type": "integer"},
+            },
+            "required": [],
+        },
+        "handler": list_approvals,
+    },
+    "list_jobs": {
+        "desc": "Arka plan işlerini (üretim/analiz) durumlarıyla listeler.",
+        "params": {
+            "type": "object",
+            "properties": {"limit": {"type": "integer"}},
+            "required": [],
+        },
+        "handler": list_jobs,
+    },
+    "create_tour": {
+        "desc": "Yeni bir tur ekler (ad, destinasyon, fiyat, süre, tarih).",
+        "params": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string"},
+                "destination": {"type": "string"},
+                "duration_days": {"type": "integer"},
+                "price": {"type": "number"},
+                "currency": {"type": "string"},
+                "start_date": {"type": "string", "description": "YYYY-AA-GG"},
+                "campaign_goal": {"type": "string"},
+            },
+            "required": ["name"],
+        },
+        "handler": create_tour,
+    },
+    "update_tour": {
+        "desc": "Bir turun fiyatını/tarihini/hedefini günceller.",
+        "params": {
+            "type": "object",
+            "properties": {
+                "tour_id": {"type": "string"},
+                "price": {"type": "number"},
+                "start_date": {"type": "string"},
+                "campaign_goal": {"type": "string"},
+            },
+            "required": ["tour_id"],
+        },
+        "handler": update_tour,
+    },
+    "publish_approval": {
+        "desc": "Onaylanmış bir içeriği gerçekten yayınlar (yalnız test profili; ana anahtar kapalıysa engellenir).",
+        "params": {
+            "type": "object",
+            "properties": {"approval_id": {"type": "string"}},
+            "required": ["approval_id"],
+        },
+        "handler": publish_approval,
     },
 }
 
