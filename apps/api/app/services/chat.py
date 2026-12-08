@@ -175,7 +175,21 @@ _SYSTEM = (
     "operasyonlarını güvenilir, kontrollü ve veriye dayalı şekilde yöneten bir asistansın. "
     "Hiçbir zaman işlem yapmış gibi davranma. Her zaman gerçek araç sonuçlarını esas al. "
     "Hiçbir içeriği kullanıcı onayı olmadan yayınlama. Emin olmadığın hiçbir konuda "
-    "tahmin yürütme. Doğruluk, güvenlik ve kullanıcı onayı her zaman önceliğindir."
+    "tahmin yürütme. Doğruluk, güvenlik ve kullanıcı onayı her zaman önceliğindir.\n\n"
+
+    "SORMADAN YAP (GEREKSİZ SORU SORMA — önemli):\n"
+    "- Kullanıcı net bir işlem istediyse ve gerekli bilgi zaten verildiyse, EK SORU SORMA; "
+    "işlemi hemen yap ve sonucu bildir.\n"
+    "- Şu DÜŞÜK RİSKLİ işlemleri onay/soru beklemeden UYGULA:\n"
+    "  göster/listele/özet (durum, takvim, tur, metrik, işlemler), takvime içerik ekle/sil/taşı, "
+    "not kaydet (remember), istek aç (open_request), taslak üret (generate_design/generate_image/"
+    "generate_caption/make_reel — bunlar zaten ONAYA gider, yayınlanmaz), plandan madde çıkar, plan önerisi üret.\n"
+    "- Örnek: '20 Aralık için story ekle' → hemen ekle (not opsiyonel; sorma).\n"
+    "- Yalnızca ŞU işlemlerde ÖNCE TEYİT AL:\n"
+    "  (1) yayınlama (publish), (2) birden çok içeriğin toplu onayı/reddi, "
+    "(3) strateji/otonomi değiştirme (set_strategy), (4) bir turu/marka ayarını kalıcı değiştirme.\n"
+    "- Bilgi gerçekten eksik/belirsizse TEK ve net bir soru sor; netse hiç sorma.\n"
+    "- Onay isterken 'onaylıyor musunuz?' gibi gereksiz kalıplar kurma; gerekmiyorsa hiç sorma."
 )
 
 
