@@ -1048,6 +1048,85 @@ def briefing(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
     }
 
 
+def _community_item(item) -> dict:  # noqa: ANN001
+    return {
+        "id": str(item.id), "kind": item.kind, "author": item.author,
+        "text": item.text, "status": item.status, "draft_reply": item.draft_reply,
+    }
+
+
+def sync_community(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.services import community
+
+    if not project_id:
+        return {"summary": "Proje yok.", "card": None}
+    try:
+        result = community.sync(db, project_id)
+    except Exception as exc:  # noqa: BLE001
+        return {"summary": f"Topluluk çekilemedi: {exc}", "card": None}
+    summary = f"{result['comments']} yeni yorum, {result['dms']} yeni DM."
+    if result.get("errors"):
+        summary += f" (bazıları alınamadı: {result['errors'][0]})"
+    items = community.list_items(db, project_id=project_id, limit=10)
+    return {
+        "summary": summary,
+        "data": result,
+        "card": {"type": "community", "items": [_community_item(i) for i in items]} if items else None,
+    }
+
+
+def list_community(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.services import community
+
+    items = community.list_items(
+        db, project_id=project_id, status=args.get("status"), limit=int(args.get("limit") or 20)
+    )
+    return {
+        "summary": f"{len(items)} topluluk kaydı." if items else "Topluluk kaydı yok.",
+        "data": {"items": [_community_item(i) for i in items]},
+        "card": {"type": "community", "items": [_community_item(i) for i in items]} if items else None,
+    }
+
+
+def draft_community_reply(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.services import community
+
+    item = community.get_or_404(db, uuid.UUID(str(args.get("item_id"))))
+    community.draft_reply(db, item)
+    return {
+        "summary": "Cevap taslağı hazır (gönderilmedi).",
+        "data": {"item_id": str(item.id)},
+        "card": {"type": "community", "items": [_community_item(item)]},
+    }
+
+
+def approve_community_reply(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.services import community
+
+    item = community.get_or_404(db, uuid.UUID(str(args.get("item_id"))))
+    community.set_status(db, item, "approved")
+    return {"summary": "Taslak onaylandı (henüz gönderilmedi).", "card": None}
+
+
+def ignore_community_item(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.services import community
+
+    item = community.get_or_404(db, uuid.UUID(str(args.get("item_id"))))
+    community.set_status(db, item, "ignored")
+    return {"summary": "Kayıt yok sayıldı.", "card": None}
+
+
+def send_community_reply(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.services import community
+
+    item = community.get_or_404(db, uuid.UUID(str(args.get("item_id"))))
+    try:
+        community.send_reply(db, item)
+    except Exception as exc:  # noqa: BLE001
+        return {"summary": f"Gönderilemedi: {exc}", "card": None}
+    return {"summary": "Cevap gönderildi.", "card": None}
+
+
 # --- kayıt defteri ---
 
 TOOLS: dict[str, dict] = {
@@ -1503,6 +1582,65 @@ TOOLS: dict[str, dict] = {
         },
         "handler": briefing,
     },
+    "sync_community": {
+        "desc": (
+            "Instagram'dan yorum ve DM'leri ÇEKER (getirir) ve listeler. "
+            "'yorumları/DM'leri getir', 'yeni yorum var mı' için BU araç."
+        ),
+        "params": {"type": "object", "properties": {}, "required": []},
+        "handler": sync_community,
+    },
+    "list_community": {
+        "desc": (
+            "Daha önce çekilmiş topluluk kayıtlarını listeler (YENİDEN ÇEKMEZ). "
+            "Yeni getirmek için sync_community kullan."
+        ),
+        "params": {
+            "type": "object",
+            "properties": {
+                "status": {"type": "string", "enum": ["new", "drafted", "approved", "sent", "ignored"]},
+                "limit": {"type": "integer"},
+            },
+            "required": [],
+        },
+        "handler": list_community,
+    },
+    "draft_community_reply": {
+        "desc": "Bir yorum/DM için marka sesiyle cevap TASLAĞI yazar (göndermez).",
+        "params": {
+            "type": "object",
+            "properties": {"item_id": {"type": "string"}},
+            "required": ["item_id"],
+        },
+        "handler": draft_community_reply,
+    },
+    "approve_community_reply": {
+        "desc": "Bir cevap taslağını onaylar (gönderme ayrı ve kapılıdır).",
+        "params": {
+            "type": "object",
+            "properties": {"item_id": {"type": "string"}},
+            "required": ["item_id"],
+        },
+        "handler": approve_community_reply,
+    },
+    "ignore_community_item": {
+        "desc": "Bir yorum/DM'i yok sayar.",
+        "params": {
+            "type": "object",
+            "properties": {"item_id": {"type": "string"}},
+            "required": ["item_id"],
+        },
+        "handler": ignore_community_item,
+    },
+    "send_community_reply": {
+        "desc": "Onaylı bir cevabı gönderir (yalnız COMMUNITY_SEND_ENABLED + test profili).",
+        "params": {
+            "type": "object",
+            "properties": {"item_id": {"type": "string"}},
+            "required": ["item_id"],
+        },
+        "handler": send_community_reply,
+    },
 }
 
 # Sohbet arayüzünün CANLI yeniden çekebileceği kart türleri (salt-okuma araçlar).
@@ -1541,6 +1679,10 @@ _TOOL_GROUPS: dict[str, list[str]] = {
     "admin": ["recent_activity", "list_jobs"],
     "assets": ["list_designs", "list_videos"],
     "tours": ["get_tour", "create_tour", "update_tour"],
+    "community": [
+        "sync_community", "list_community", "draft_community_reply",
+        "approve_community_reply", "ignore_community_item", "send_community_reply",
+    ],
 }
 
 _KEYWORDS: dict[str, list[str]] = {
@@ -1555,6 +1697,7 @@ _KEYWORDS: dict[str, list[str]] = {
     "admin": ["işlem", "aktivite", "log", "geçmiş", "job", "kuyruk"],
     "assets": ["tasarımlar", "videolar", "kütüphane", "liste"],
     "tours": ["tur", "turlar", "fiyat", "destinasyon"],
+    "community": ["yorum", "dm", "mesaj", "topluluk", "cevap", "mention", "etiket"],
 }
 
 

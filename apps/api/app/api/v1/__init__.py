@@ -10,6 +10,7 @@ from app.api.v1 import (
     brands,
     calendar as calendar_api,
     chat,
+    community,
     dashboard,
     designs,
     health,
@@ -45,4 +46,5 @@ api_router.include_router(calendar_api.router)
 api_router.include_router(analytics.router)
 api_router.include_router(strategy.router)
 api_router.include_router(chat.router)
+api_router.include_router(community.router)
 api_router.include_router(requests_api.router)

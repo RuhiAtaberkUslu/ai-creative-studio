@@ -116,6 +116,64 @@ class UploadPostPublisher:
         params = {"platform": platform} if platform else None
         return self._get(f"/api/uploadposts/total-impressions/{self.user}", params)
 
+    # --- Topluluk (yorum/DM) ---
+
+    def list_comments(self, post_id: str, *, platform: str = "instagram", limit: int = 50) -> dict:
+        """Bir gönderinin yorumları (salt-okuma)."""
+        return self._get(
+            "/api/uploadposts/comments",
+            {"platform": platform, "user": self.user, "post_id": post_id, "limit": limit},
+        )
+
+    def list_dm_conversations(self, *, platform: str = "instagram", limit: int = 25) -> dict:
+        """DM konuşmaları (salt-okuma)."""
+        return self._get(
+            "/api/uploadposts/dms/conversations",
+            {"platform": platform, "user": self.user, "limit": limit},
+        )
+
+    def _post_json(self, path: str, body: dict) -> dict:
+        self._check()
+        headers = {
+            "Authorization": f"Apikey {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        with self._client_ctx() as client:
+            try:
+                response = client.post(f"{self.base_url}{path}", json=body, headers=headers)
+            except httpx.HTTPError as exc:
+                raise AppError(
+                    f"Upload-Post'a ulaşılamadı: {exc}", status_code=502, code="upload_post_error"
+                ) from exc
+        if response.status_code not in (200, 201):
+            raise AppError(
+                f"Upload-Post hatası (HTTP {response.status_code}): {response.text[:300]}",
+                status_code=502,
+                code="upload_post_error",
+            )
+        try:
+            return response.json()
+        except ValueError:
+            return {"raw": response.text}
+
+    def reply_comment(
+        self, *, post_id: str, comment_id: str, text: str, platform: str = "instagram"
+    ) -> dict:
+        """Bir yoruma cevap yazar (YAZMA — yalnız onaylı + kapı açıkken çağrılır)."""
+        return self._post_json(
+            "/api/uploadposts/comments/create",
+            {"platform": platform, "user": self.user, "post_id": post_id,
+             "comment_id": comment_id, "message": text},
+        )
+
+    def send_dm(self, *, conversation_id: str, text: str, platform: str = "instagram") -> dict:
+        """Bir DM konuşmasına mesaj gönderir (YAZMA — yalnız onaylı + kapı açıkken)."""
+        return self._post_json(
+            "/api/uploadposts/dms/send",
+            {"platform": platform, "user": self.user,
+             "conversation_id": conversation_id, "message": text},
+        )
+
     def publish_image(self, image_bytes: bytes, caption: str | None = None) -> UploadPostResult:
         self._check()
         files = [("photos[]", ("gorsel.jpg", image_bytes, "image/jpeg"))]

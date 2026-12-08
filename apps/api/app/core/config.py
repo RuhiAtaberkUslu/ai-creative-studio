@@ -118,6 +118,10 @@ class Settings(BaseSettings):
     # Doluyken başka profil (canlı "erova") yayına kapatılır.
     publishing_test_user: str = ""
 
+    # --- Topluluk (yorum/DM) ---
+    # Okuma + taslak serbest; GÖNDERME varsayılan KAPALI (insan onayı + bayrak).
+    community_send_enabled: bool = False
+
     # --- Faz 2: İstatistik (SALT-OKUMA) ---
     # Yayınlanan içeriğin platform metriklerini periyodik topla. Hiçbir yazma
     # çağrısı yapmaz; yayın durumundan bağımsızdır.

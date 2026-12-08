@@ -1157,5 +1157,116 @@ function CardView({
     );
   }
 
+  if (card.type === "community") {
+    const items = (card.items as CommunityItemT[]) ?? [];
+    return <CommunityCard items={items} />;
+  }
+
   return null;
+}
+
+type CommunityItemT = {
+  id: string;
+  kind: string;
+  author: string | null;
+  text: string;
+  status: string;
+  draft_reply: string | null;
+};
+
+function CommunityCard({ items }: { items: CommunityItemT[] }) {
+  const [list, setList] = useState<CommunityItemT[]>(items);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function draft(id: string) {
+    setBusy(id);
+    try {
+      const r = await api.post<CommunityItemT>(`/api/v1/community/${id}/draft`);
+      setList((l) => l.map((x) => (x.id === id ? r : x)));
+    } catch {
+      /* yoksay */
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function setStatus(id: string, status: string) {
+    setBusy(id);
+    try {
+      const r = await api.patch<CommunityItemT>(`/api/v1/community/${id}`, { status });
+      setList((l) => l.map((x) => (x.id === id ? r : x)));
+    } catch {
+      /* yoksay */
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const STATUS: Record<string, string> = {
+    new: "Yeni",
+    drafted: "Taslak",
+    approved: "Onaylı",
+    sent: "Gönderildi",
+    ignored: "Yok sayıldı",
+  };
+
+  return (
+    <div className="rounded-xl border border-border bg-surface-2 p-3.5 text-sm">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+        Topluluk · {list.length}
+      </p>
+      <div className="mt-2 divide-y divide-border">
+        {list.map((it) => (
+          <div key={it.id} className="py-2.5 first:pt-0 last:pb-0">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-[11px] uppercase tracking-wide text-accent">
+                {it.kind === "comment" ? "Yorum" : "DM"} · {it.author ?? "—"}
+              </span>
+              <span className="text-[10px] uppercase tracking-wide text-muted">
+                {STATUS[it.status] ?? it.status}
+              </span>
+            </div>
+            <p className="mt-0.5 text-[13px] text-foreground/90">{it.text}</p>
+            {it.draft_reply ? (
+              <p className="mt-1 rounded-lg border border-border bg-surface px-2 py-1.5 text-[13px]">
+                <span className="text-muted">Taslak: </span>
+                {it.draft_reply}
+              </p>
+            ) : null}
+            <div className="mt-1.5 flex flex-wrap gap-2">
+              {!it.draft_reply ? (
+                <button
+                  type="button"
+                  disabled={busy === it.id}
+                  onClick={() => draft(it.id)}
+                  className="rounded-lg border border-border px-2.5 py-1 text-xs hover:border-accent/50 disabled:opacity-50"
+                >
+                  Taslak yaz
+                </button>
+              ) : null}
+              {it.status !== "approved" && it.status !== "sent" ? (
+                <button
+                  type="button"
+                  disabled={busy === it.id || !it.draft_reply}
+                  onClick={() => setStatus(it.id, "approved")}
+                  className="rounded-lg bg-success px-2.5 py-1 text-xs font-medium text-black disabled:opacity-50"
+                >
+                  Onayla
+                </button>
+              ) : null}
+              {it.status !== "ignored" ? (
+                <button
+                  type="button"
+                  disabled={busy === it.id}
+                  onClick={() => setStatus(it.id, "ignored")}
+                  className="rounded-lg border border-border px-2.5 py-1 text-xs text-muted disabled:opacity-50"
+                >
+                  Yok say
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
