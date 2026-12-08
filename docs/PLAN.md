@@ -128,7 +128,7 @@ strateji + gözetim + olay tetikleme + otonomi seviyeleri (yayın hep kapılı).
 | ID | İş | Boyut | Bağımlılık | Not |
 |---|---|---|---|---|
 | B1 | **Chat çekirdeği**: session/message + tool-calling (Ollama/OpenRouter) + araç defteri + sohbet ekranı | L | A1 | ✅ TAMAMLANDI — `/chat`, `tools_registry`, `/api/v1/chat`; inline: durum/onay/özel günler/kararlar/plan |
-| B2 | **Inline aksiyonlar (tam)**: planı sohbetten düzenle, toplu onay, "değiştir/yayınlanmasın", revizyon kutusu, ek istek formu | M | B1 | sıradaki |
+| B2 | **Inline aksiyonlar (tam)**: planı sohbetten düzenle, toplu onay, "değiştir/yayınlanmasın", revizyon kutusu, ek istek formu | M | B1 | ✅ TAMAMLANDI — toplu onay (`/approvals/bulk-approve`), değiştir/yayınlanmasın, revizyon, ek istek (`ContentRequest`) + `/api/v1/requests`; plan düzenleme sohbetten (`remove_plan_task`) |
 | B3 | **Toplantı/oturum**: gündem + sözel durum özeti + briefing dosyası; kararları hafızaya | M | B1, A1 | |
 | B4 | **Ses kaydı → transcript** (Whisper; yerel) | S–M | B1 | sonraya bırakıldı |
 | B5 | **E-posta bildirimleri** (durum/briefing) | S | B1 | |

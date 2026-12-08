@@ -18,6 +18,7 @@ from app.models.export_job import ExportJob
 from app.models.job import AIJob, AIUsage
 from app.models.media import MediaFile
 from app.models.project import Campaign, Project, Tour
+from app.models.request import ContentRequest
 from app.models.strategy import AccountStrategy
 from app.models.template import Template
 from app.models.tenant import Tenant
@@ -41,6 +42,7 @@ __all__ = [
     "Campaign",
     "ChatMessage",
     "ChatSession",
+    "ContentRequest",
     "Design",
     "ExportJob",
     "MediaFile",

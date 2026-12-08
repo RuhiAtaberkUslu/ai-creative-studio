@@ -136,13 +136,17 @@ def create_plan(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
     if run.status != "planned":
         return {"summary": f"Plan oluşturulamadı: {run.error or 'bilinmeyen hata'}", "card": None}
     plan = run.plan or {}
-    decs = decisions_mod.list_decisions(db, run_id=run.id)
+    tasks = plan.get("tasks") or []
     items = [
-        {"kind": d.kind, "title": d.title, "rationale": d.rationale, "status": d.status}
-        for d in decs
+        {
+            "index": i,
+            "title": " · ".join(str(x) for x in (t.get("kind"), t.get("format")) if x),
+            "rationale": t.get("rationale"),
+        }
+        for i, t in enumerate(tasks, start=1)
     ]
     summary = (
-        f"Plan hazır: {len(plan.get('tasks', []))} görev. "
+        f"Plan hazır: {len(tasks)} görev. "
         f"Teşhis: {plan.get('diagnosis') or '-'}"
     )
     card = {
@@ -152,7 +156,122 @@ def create_plan(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
         "summary": plan.get("summary"),
         "items": items,
     }
-    return {"summary": summary, "data": {"run_id": str(run.id), "tasks": plan.get("tasks", [])}, "card": card}
+    return {"summary": summary, "data": {"run_id": str(run.id), "tasks": tasks}, "card": card}
+
+
+def approve_contents(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.services import approval as approval_service
+
+    ids = args.get("approval_ids") or []
+    if isinstance(ids, str):
+        ids = [ids]
+    done = 0
+    for raw in ids:
+        try:
+            approval = approval_service.get_or_404(db, uuid.UUID(str(raw)))
+            if approval.state in ("in_review", "changes_requested"):
+                approval_service.decide(db, approval, approve=True, reviewer="chat")
+                done += 1
+        except Exception:  # noqa: BLE001 - tek kalem hatası akışı durdurmaz
+            continue
+    return {
+        "summary": f"{done} içerik onaylandı." if done else "Onaylanacak uygun içerik bulunamadı.",
+        "data": {"approved": done},
+        "card": None,
+    }
+
+
+def reject_content(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.services import approval as approval_service
+
+    approval = approval_service.get_or_404(db, uuid.UUID(str(args.get("approval_id"))))
+    approval_service.decide(
+        db, approval, approve=False, reviewer="chat", comment=args.get("reason")
+    )
+    return {"summary": "İçerik 'yayınlanmayacak' olarak işaretlendi.", "card": None}
+
+
+def request_revision(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.services import approval as approval_service
+
+    approval = approval_service.get_or_404(db, uuid.UUID(str(args.get("approval_id"))))
+    note = str(args.get("note") or "").strip()
+    approval_service.request_changes(db, approval, note=note, reviewer="chat")
+    return {
+        "summary": "Revizyon istendi; notu hafızaya işledim.",
+        "data": {"approval_id": str(approval.id)},
+        "card": None,
+    }
+
+
+def _request_item(request) -> dict:  # noqa: ANN001
+    return {
+        "id": str(request.id),
+        "kind": request.kind,
+        "title": request.title,
+        "status": request.status,
+        "created_at": request.created_at.isoformat() if request.created_at else None,
+    }
+
+
+def open_request(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.services import request as request_service
+
+    description = str(args.get("description") or "").strip()
+    title = str(args.get("title") or description[:80] or "İstek")
+    request = request_service.create_request(
+        db, project_id=project_id, kind=args.get("kind") or "content",
+        title=title, description=description or None,
+    )
+    return {
+        "summary": f"İstek açıldı: {request.title}",
+        "data": {"request_id": str(request.id)},
+        "card": {"type": "requests", "items": [_request_item(request)]},
+    }
+
+
+def list_requests(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    from app.services import request as request_service
+
+    rows = request_service.list_requests(
+        db, project_id=project_id, status=args.get("status")
+    )
+    items = [_request_item(r) for r in rows]
+    return {
+        "summary": f"{len(items)} istek kayıtlı." if items else "Kayıtlı istek yok.",
+        "data": {"items": items},
+        "card": {"type": "requests", "items": items} if items else None,
+    }
+
+
+def remove_plan_task(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    run_id = args.get("run_id")
+    index = int(args.get("index") or 0)
+    if not run_id:
+        return {"summary": "Çalışma id'si gerekli.", "card": None}
+    run = orchestrator.get_run(db, uuid.UUID(str(run_id)))
+    if run is None:
+        return {"summary": "Çalışma bulunamadı.", "card": None}
+    run = orchestrator.remove_task(db, run, index)
+    tasks = (run.plan or {}).get("tasks") or []
+    items = [
+        {
+            "index": i,
+            "title": " · ".join(str(x) for x in (t.get("kind"), t.get("format")) if x),
+            "rationale": t.get("rationale"),
+        }
+        for i, t in enumerate(tasks, start=1)
+    ]
+    return {
+        "summary": f"{index}. görev çıkarıldı. Kalan {len(tasks)} görev.",
+        "data": {"run_id": str(run.id)},
+        "card": {
+            "type": "plan",
+            "run_id": str(run.id),
+            "diagnosis": (run.plan or {}).get("diagnosis"),
+            "items": items,
+        },
+    }
 
 
 # --- kayıt defteri ---
@@ -191,6 +310,81 @@ TOOLS: dict[str, dict] = {
             "required": [],
         },
         "handler": create_plan,
+    },
+    "approve_contents": {
+        "desc": "Seçili içerikleri toplu onaylar (approval id listesi).",
+        "params": {
+            "type": "object",
+            "properties": {
+                "approval_ids": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Onaylanacak approval id'leri",
+                }
+            },
+            "required": ["approval_ids"],
+        },
+        "handler": approve_contents,
+    },
+    "reject_content": {
+        "desc": "Bir içeriği 'yayınlanmayacak' olarak işaretler (opsiyonel gerekçe).",
+        "params": {
+            "type": "object",
+            "properties": {
+                "approval_id": {"type": "string"},
+                "reason": {"type": "string"},
+            },
+            "required": ["approval_id"],
+        },
+        "handler": reject_content,
+    },
+    "request_revision": {
+        "desc": "Bir içerik için değişiklik/revizyon ister (serbest metin not).",
+        "params": {
+            "type": "object",
+            "properties": {
+                "approval_id": {"type": "string"},
+                "note": {"type": "string", "description": "Müşteri ne istiyor (Türkçe)"},
+            },
+            "required": ["approval_id", "note"],
+        },
+        "handler": request_revision,
+    },
+    "open_request": {
+        "desc": "Plan dışı içerik isteği açar (tek görsel, 'şunu değiştir', ek içerik).",
+        "params": {
+            "type": "object",
+            "properties": {
+                "kind": {"type": "string", "enum": ["image", "change", "content"]},
+                "title": {"type": "string"},
+                "description": {"type": "string"},
+            },
+            "required": ["description"],
+        },
+        "handler": open_request,
+    },
+    "list_requests": {
+        "desc": "Kayıtlı içerik isteklerini listeler.",
+        "params": {
+            "type": "object",
+            "properties": {
+                "status": {"type": "string", "enum": ["open", "in_progress", "done", "cancelled"]}
+            },
+            "required": [],
+        },
+        "handler": list_requests,
+    },
+    "remove_plan_task": {
+        "desc": "Üretilen bir plandan bir görevi (maddeyi) çıkarır; takvim güncellenir.",
+        "params": {
+            "type": "object",
+            "properties": {
+                "run_id": {"type": "string"},
+                "index": {"type": "integer", "description": "Çıkarılacak görevin sırası (1'den)"},
+            },
+            "required": ["run_id", "index"],
+        },
+        "handler": remove_plan_task,
     },
 }
 

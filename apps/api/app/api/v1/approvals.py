@@ -12,6 +12,7 @@ from app.schemas.approval import (
     ApprovalDecision,
     ApprovalRead,
     ApprovalSubmit,
+    BulkApprove,
     ChangeRequest,
     FailRequest,
     PublishRequest,
@@ -92,6 +93,21 @@ def reject(
         db, approval, approve=False, reviewer=decision.reviewer, comment=decision.comment
     )
     return _to_read(db, approval)
+
+
+@router.post("/bulk-approve")
+def bulk_approve(data: BulkApprove, db: Session = Depends(get_db)) -> dict:
+    """Birden çok içeriği toplu onaylar (sohbet içi toplu onay)."""
+    approved = 0
+    for approval_id in data.approval_ids:
+        try:
+            approval = approval_service.get_or_404(db, approval_id)
+        except Exception:  # noqa: BLE001 - olmayan kaydı atla
+            continue
+        if approval.state in ("in_review", "changes_requested"):
+            approval_service.decide(db, approval, approve=True, reviewer="bulk")
+            approved += 1
+    return {"approved": approved}
 
 
 @router.post("/{approval_id}/request-changes", response_model=ApprovalRead)

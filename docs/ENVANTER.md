@@ -199,3 +199,17 @@ Videolar `/videos`,`/videos/[id]` · Tasarım Stüdyosu `/studio` · Yönetici `
 - **Kısmi:** F2c (içgörüler `brand_context`'te; plan entegrasyonu derinleştirilebilir).
 - **Kalan:** Faz 3 SaaS (tenant izolasyonu, faturalama, Meta App Review, yönetim paneli) ·
   UI cila U3/U4 · Track 7 AI Düzen Üreticisi (en sona).
+
+---
+
+## 12) Sonra eklenenler (güncelleme)
+- **Faz A (agentic):** M1 beyin çekirdeği (`account_strategies`, `agent_decisions`,
+  algılama, gerekçeli plan, `/strategy`, `/agent/decisions`, `/agent` Kontrol Odası) ·
+  M2 İçerik Direktörü (L0/L1/L2, `POST /agent/direct`, günlük beat).
+- **Faz B (sohbet):** B1 chat çekirdeği (`chat_sessions`, `chat_messages`, tool-calling,
+  `/api/v1/chat`, `/chat`, `tools_registry`, `services/holidays` — Nager.Date) ·
+  B2 sohbetten aksiyon (toplu onay `/approvals/bulk-approve`, revizyon/yayınlanmasın,
+  ek istek `content_requests` + `/api/v1/requests`, plan düzenleme `remove_plan_task`).
+- Yeni API grupları: `strategy`, `agent`, `analytics`, `chat`, `requests`.
+- Yeni tablolar: `account_strategies`, `agent_decisions`, `chat_sessions`, `chat_messages`,
+  `content_requests`, `performance_snapshots`.

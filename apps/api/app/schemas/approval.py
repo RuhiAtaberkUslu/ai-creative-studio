@@ -35,6 +35,10 @@ class PublishRequest(BaseModel):
     caption: str | None = None
 
 
+class BulkApprove(BaseModel):
+    approval_ids: list[uuid.UUID]
+
+
 class ApprovalRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

@@ -15,10 +15,12 @@ from app.agent import planner
 from app.agent import decisions as decisions_mod
 from app.agent import tools as agent_tools
 from app.core.config import get_settings
+from app.core.errors import ValidationError
 from app.models.agent import AgentRun
 from app.models.project import Project, Tour
 from app.models.video import Video
 from app.providers import text_provider_from_settings
+from app.schemas.agent import AgentPlan
 from app.services import calendar as calendar_service
 from app.services import motion as motion_service
 from app.services import perception
@@ -226,6 +228,29 @@ def execute_run(
 
 def get_run(db: Session, run_id: uuid.UUID) -> AgentRun | None:
     return db.get(AgentRun, run_id)
+
+
+def remove_task(
+    db: Session, run: AgentRun, index: int, *, signals: dict | None = None
+) -> AgentRun:
+    """Plan içinden bir görevi çıkarır; takvimi ve kararları yeniden üretir."""
+    plan = dict(run.plan or {})
+    tasks = list(plan.get("tasks") or [])
+    idx = index - 1
+    if idx < 0 or idx >= len(tasks):
+        raise ValidationError(f"Görev bulunamadı: {index}")
+    tasks.pop(idx)
+    plan["tasks"] = tasks
+    run.plan = plan
+    db.commit()
+    calendar_service.reset_for_run(db, run)
+    try:
+        plan_obj = AgentPlan.model_validate(plan)
+        decisions_mod.record_from_plan(db, run, plan_obj, signals or {})
+    except Exception:  # noqa: BLE001 - kararlar kritik değil
+        pass
+    db.refresh(run)
+    return run
 
 
 def list_runs(db: Session, *, project_id: uuid.UUID | None = None, limit: int = 50) -> list[AgentRun]:

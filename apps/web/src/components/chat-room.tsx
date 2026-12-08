@@ -126,6 +126,31 @@ export function ChatRoom() {
     }
   }
 
+  async function reject(id: string) {
+    const reason = window.prompt("Neden yayınlanmayacak? (opsiyonel)") ?? "";
+    try {
+      await api.post(`/api/v1/approvals/${id}/reject`, {
+        comment: reason || null,
+      });
+      setActed((a) => ({ ...a, [id]: "Yayınlanmayacak" }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "İşlem başarısız");
+    }
+  }
+
+  async function approveAll(ids: string[]) {
+    try {
+      await api.post("/api/v1/approvals/bulk-approve", { approval_ids: ids });
+      setActed((a) => {
+        const next = { ...a };
+        ids.forEach((i) => (next[i] = "Onaylandı"));
+        return next;
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Toplu onay başarısız");
+    }
+  }
+
   const input =
     "rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-accent";
 
@@ -190,6 +215,8 @@ export function ChatRoom() {
                       acted={acted}
                       onApprove={approve}
                       onRequestChanges={requestChanges}
+                      onReject={reject}
+                      onApproveAll={approveAll}
                     />
                   ))}
                 </div>
@@ -233,11 +260,15 @@ function CardView({
   acted,
   onApprove,
   onRequestChanges,
+  onReject,
+  onApproveAll,
 }: {
   card: Card;
   acted: Record<string, string>;
   onApprove: (id: string) => void;
   onRequestChanges: (id: string) => void;
+  onReject: (id: string) => void;
+  onApproveAll: (ids: string[]) => void;
 }) {
   if (card.type === "brief") {
     const data = card.data as {
@@ -295,8 +326,18 @@ function CardView({
 
   if (card.type === "approvals") {
     const items = (card.items as ApprovalItem[]) ?? [];
+    const pendingIds = items.map((a) => a.id).filter((id) => !acted[id]);
     return (
       <div className="space-y-2">
+        {pendingIds.length > 1 ? (
+          <button
+            type="button"
+            onClick={() => onApproveAll(pendingIds)}
+            className="rounded-md bg-success px-3 py-1.5 text-xs font-medium text-black"
+          >
+            Tümünü onayla ({pendingIds.length})
+          </button>
+        ) : null}
         {items.map((a) => (
           <div
             key={a.id}
@@ -315,7 +356,7 @@ function CardView({
               {acted[a.id] ? (
                 <p className="text-xs text-success">{acted[a.id]}</p>
               ) : (
-                <div className="mt-1 flex gap-2">
+                <div className="mt-1 flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => onApprove(a.id)}
@@ -330,11 +371,34 @@ function CardView({
                   >
                     Değişiklik iste
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => onReject(a.id)}
+                    className="rounded-md border border-border px-2.5 py-1 text-xs text-muted"
+                  >
+                    Yayınlanmasın
+                  </button>
                 </div>
               )}
             </div>
           </div>
         ))}
+      </div>
+    );
+  }
+
+  if (card.type === "requests") {
+    const items = (card.items as { title: string; kind: string; status: string }[]) ?? [];
+    return (
+      <div className="rounded-xl border border-border bg-surface p-3 text-xs">
+        <p className="font-medium">İstekler</p>
+        <ul className="mt-1 space-y-1 text-muted">
+          {items.map((r, i) => (
+            <li key={i}>
+              {r.title} <span className="text-[10px] uppercase">({r.kind} · {r.status})</span>
+            </li>
+          ))}
+        </ul>
       </div>
     );
   }

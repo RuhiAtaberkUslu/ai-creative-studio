@@ -107,3 +107,15 @@ def execute(run_id: uuid.UUID, db: Session = Depends(get_db)) -> AgentRunRead:
     db.refresh(run)
     execute_content_task.delay(str(run.id))
     return AgentRunRead.model_validate(run)
+
+
+@router.post("/runs/{run_id}/tasks/{index}/remove", response_model=AgentRunRead)
+def remove_task(
+    run_id: uuid.UUID, index: int, db: Session = Depends(get_db)
+) -> AgentRunRead:
+    """Plan içinden bir görevi çıkarır (sohbetten plan düzenleme)."""
+    run = orchestrator.get_run(db, run_id)
+    if run is None:
+        raise NotFoundError("Çalışma bulunamadı.")
+    run = orchestrator.remove_task(db, run, index)
+    return AgentRunRead.model_validate(run)

@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as _dt
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.models.agent import AgentRun
@@ -31,7 +31,6 @@ def materialize_from_run(db: Session, run: AgentRun) -> list[CalendarItem]:
     ).scalars().first()
     if existing is not None:
         return []
-
     items: list[CalendarItem] = []
     for idx, task in enumerate((run.plan or {}).get("tasks", []), start=1):
         item = CalendarItem(
@@ -54,6 +53,13 @@ def materialize_from_run(db: Session, run: AgentRun) -> list[CalendarItem]:
     for item in items:
         db.refresh(item)
     return items
+
+
+def reset_for_run(db: Session, run: AgentRun) -> list[CalendarItem]:
+    """Plan değişince takvim öğelerini yeniden üretir (önce siler)."""
+    db.execute(delete(CalendarItem).where(CalendarItem.agent_run_id == run.id))
+    db.commit()
+    return materialize_from_run(db, run)
 
 
 def _find(db: Session, agent_run_id: uuid.UUID, task_index: int) -> CalendarItem | None:
