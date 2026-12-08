@@ -1,10 +1,16 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { CalendarBoard, monthLabel, type CalItem, type LibItem } from "@/components/calendar-board";
+import { CalendarBoard, type CalItem, type LibItem } from "@/components/calendar-board";
 import { Card, CardTitle, PageHeader, Skeleton } from "@/components/ui";
 import { StudioSidebar } from "@/components/studio-sidebar";
 import { serverGet } from "@/lib/api";
+
+const MONTHS = ["", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+
+function monthLabel(year: number, month: number): string {
+  return `${MONTHS[month + 1]} ${year}`;
+}
 
 function parseMonth(s: string | undefined): Date {
   if (s) {

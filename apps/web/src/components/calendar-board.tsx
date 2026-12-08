@@ -27,7 +27,6 @@ const KIND_LABEL: Record<string, string> = {
 };
 
 const WEEKDAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
-const MONTHS = ["", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 
 const STATUS_CHIP: Record<string, string> = {
   planned: "bg-surface-2 text-muted",
@@ -208,8 +207,4 @@ export function CalendarBoard({
       </aside>
     </div>
   );
-}
-
-export function monthLabel(year: number, month: number): string {
-  return `${MONTHS[month + 1]} ${year}`;
 }
