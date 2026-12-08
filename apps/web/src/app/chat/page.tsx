@@ -5,14 +5,7 @@ export default function ChatPage() {
   return (
     <div className="flex h-screen">
       <StudioSidebar active="/chat" />
-      <main className="flex min-h-0 flex-1 flex-col p-6">
-        <div className="mb-4">
-          <h1 className="text-xl font-semibold">Asistan</h1>
-          <p className="mt-0.5 text-sm text-muted">
-            Sohbet et; asistan sistemdeki araçları kullanır. Yaptığın işlemler tüm oturumlara
-            yansır.
-          </p>
-        </div>
+      <main className="flex min-h-0 flex-1 flex-col p-4 sm:p-6">
         <div className="min-h-0 flex-1">
           <ChatRoom />
         </div>

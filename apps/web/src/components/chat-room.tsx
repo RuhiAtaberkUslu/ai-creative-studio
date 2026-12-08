@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client-api";
 import { mediaContentUrl } from "@/lib/api";
@@ -15,12 +16,7 @@ type Msg = {
   cards: Card[];
   created_at: string;
 };
-type ApprovalItem = {
-  id: string;
-  label: string | null;
-  state: string;
-  media_id: string | null;
-};
+type ApprovalItem = { id: string; label: string | null; state: string; media_id: string | null };
 
 const SUGGESTIONS = [
   "Bu hafta ne durumdayız?",
@@ -28,6 +24,80 @@ const SUGGESTIONS = [
   "Bu hafta için plan çıkar",
   "Onay bekleyenler var mı?",
 ];
+
+const INLINE_RE = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g;
+
+function renderInline(text: string, prefix: string): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  let last = 0;
+  let i = 0;
+  let match: RegExpExecArray | null;
+  INLINE_RE.lastIndex = 0;
+  while ((match = INLINE_RE.exec(text)) !== null) {
+    if (match.index > last) nodes.push(text.slice(last, match.index));
+    const tok = match[0];
+    const key = `${prefix}-${i++}`;
+    if (tok.startsWith("**")) {
+      nodes.push(<strong key={key} className="font-semibold">{tok.slice(2, -2)}</strong>);
+    } else if (tok.startsWith("`")) {
+      nodes.push(
+        <code key={key} className="rounded bg-background px-1 py-0.5 text-[13px]">
+          {tok.slice(1, -1)}
+        </code>,
+      );
+    } else if (tok.startsWith("[")) {
+      const mm = /\[([^\]]+)\]\(([^)]+)\)/.exec(tok);
+      nodes.push(
+        <a key={key} href={mm?.[2]} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">
+          {mm?.[1]}
+        </a>,
+      );
+    } else {
+      nodes.push(<em key={key}>{tok.slice(1, -1)}</em>);
+    }
+    last = match.index + tok.length;
+  }
+  if (last < text.length) nodes.push(text.slice(last));
+  return nodes;
+}
+
+function Markdown({ text }: { text: string }) {
+  const lines = text.replace(/\r/g, "").split("\n");
+  const blocks: ReactNode[] = [];
+  let list: string[] = [];
+  const flush = () => {
+    if (list.length) {
+      const key = `ul-${blocks.length}`;
+      blocks.push(
+        <ul key={key} className="list-disc space-y-1 pl-5 marker:text-muted">
+          {list.map((t, i) => (
+            <li key={i}>{renderInline(t, `${key}-${i}`)}</li>
+          ))}
+        </ul>,
+      );
+      list = [];
+    }
+  };
+  lines.forEach((raw, idx) => {
+    const line = raw.trimEnd();
+    if (/^\s*[-*•]\s+/.test(line)) {
+      list.push(line.replace(/^\s*[-*•]\s+/, ""));
+      return;
+    }
+    flush();
+    if (line.trim() === "") {
+      blocks.push(<div key={`sp-${idx}`} className="h-2" />);
+      return;
+    }
+    blocks.push(
+      <p key={`p-${idx}`} className="leading-relaxed">
+        {renderInline(line, `p-${idx}`)}
+      </p>,
+    );
+  });
+  flush();
+  return <div className="space-y-0.5">{blocks}</div>;
+}
 
 function SparkleMark({ className }: { className?: string }) {
   return (
@@ -48,23 +118,14 @@ function SparkleMark({ className }: { className?: string }) {
 function SendIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M12 19V5m0 0-6 6m6-6 6 6"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <path d="M12 19V5m0 0-6 6m6-6 6 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
 
 function timeOf(value: string): string {
   try {
-    return new Date(value).toLocaleTimeString("tr-TR", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    return new Date(value).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
   } catch {
     return "";
   }
@@ -106,15 +167,10 @@ export function ChatRoom() {
     let active = true;
     (async () => {
       try {
-        const list = await api.get<Session[]>(
-          `/api/v1/chat/sessions?project_id=${projectId}`,
-        );
+        const list = await api.get<Session[]>(`/api/v1/chat/sessions?project_id=${projectId}`);
         const activeSession =
           list[0] ??
-          (await api.post<Session>("/api/v1/chat/sessions", {
-            project_id: projectId,
-            title: "Sohbet",
-          }));
+          (await api.post<Session>("/api/v1/chat/sessions", { project_id: projectId, title: "Sohbet" }));
         if (!active) return;
         setSession(activeSession);
         await loadMessages(activeSession.id);
@@ -170,7 +226,6 @@ export function ChatRoom() {
       setError(err instanceof Error ? err.message : "Onaylanamadı");
     }
   }
-
   async function requestChanges(id: string) {
     const note = window.prompt("Değişiklik notu (müşteri ne istiyor?):");
     if (!note) return;
@@ -181,7 +236,6 @@ export function ChatRoom() {
       setError(err instanceof Error ? err.message : "İşlem başarısız");
     }
   }
-
   async function reject(id: string) {
     const reason = window.prompt("Neden yayınlanmayacak? (opsiyonel)") ?? "";
     try {
@@ -191,7 +245,6 @@ export function ChatRoom() {
       setError(err instanceof Error ? err.message : "İşlem başarısız");
     }
   }
-
   async function approveAll(ids: string[]) {
     try {
       await api.post("/api/v1/approvals/bulk-approve", { approval_ids: ids });
@@ -212,47 +265,42 @@ export function ChatRoom() {
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-surface">
       <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-        <div className="flex items-center gap-3">
-          <div className="grid h-9 w-9 place-items-center rounded-xl bg-accent text-accent-fg">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent text-accent-fg">
             <SparkleMark className="h-5 w-5" />
           </div>
-          <div>
-            <p className="text-sm font-semibold leading-tight">Erova Asistanı</p>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold leading-tight">Erova Asistanı</p>
             <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted">
               <span className="h-1.5 w-1.5 rounded-full bg-success" />
               çevrimiçi · sistem araçlarını kullanır
             </p>
           </div>
         </div>
-        <label className="flex items-center gap-2">
-          <span className="hidden text-[11px] uppercase tracking-wide text-muted sm:block">
-            Proje
-          </span>
-          <select
-            value={projectId}
-            onChange={(e) => setProjectId(e.target.value)}
-            className="max-w-[10rem] truncate rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs outline-none focus:border-accent"
-          >
-            {projects.length === 0 ? <option value="">Proje yok</option> : null}
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <select
+          value={projectId}
+          onChange={(e) => setProjectId(e.target.value)}
+          className="max-w-[9rem] truncate rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs outline-none focus:border-accent"
+          aria-label="Proje"
+        >
+          {projects.length === 0 ? <option value="">Proje yok</option> : null}
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
       </header>
 
       <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
         {visible.length === 0 ? (
-          <div className="mx-auto mt-6 max-w-lg text-center">
+          <div className="mx-auto mt-10 max-w-md text-center">
             <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-accent text-accent-fg">
               <SparkleMark className="h-7 w-7" />
             </div>
             <h2 className="mt-4 text-lg font-semibold">Nasıl yardımcı olayım?</h2>
             <p className="mt-1 text-sm text-muted">
-              Sohbet et; plan çıkarayım, özel günleri göstereyim, onayları yöneteyim. Özel
-              bir şey de isteyebilirsin.
+              Plan çıkarayım, özel günleri göstereyim, onayları yöneteyim. İstersen özel bir şey iste.
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               {SUGGESTIONS.map((s) => (
@@ -269,13 +317,12 @@ export function ChatRoom() {
             </div>
           </div>
         ) : (
-          <div className="mx-auto flex max-w-3xl flex-col gap-5">
+          <div className="mx-auto flex max-w-2xl flex-col gap-4">
             {visible.map((m) => {
-              const isUser = m.role === "user";
-              if (isUser) {
+              if (m.role === "user") {
                 return (
                   <div key={m.id} className="acs-rise flex justify-end">
-                    <div className="flex max-w-[80%] flex-col items-end gap-1">
+                    <div className="flex max-w-[85%] flex-col items-end gap-1">
                       <div className="rounded-2xl rounded-tr-md bg-accent px-4 py-2.5 text-[15px] leading-relaxed text-accent-fg">
                         {m.content}
                       </div>
@@ -289,10 +336,10 @@ export function ChatRoom() {
                   <div className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-border bg-surface-2 text-accent">
                     <SparkleMark className="h-4 w-4" />
                   </div>
-                  <div className="flex min-w-0 max-w-[80%] flex-col gap-2">
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
                     {m.content ? (
-                      <div className="rounded-2xl rounded-tl-md border border-border bg-surface-2 px-4 py-2.5 text-[15px] leading-relaxed">
-                        {m.content}
+                      <div className="rounded-2xl rounded-tl-md border border-border bg-surface-2 px-4 py-2.5 text-[15px] text-foreground/95">
+                        <Markdown text={m.content} />
                       </div>
                     ) : null}
                     {m.cards?.map((card, i) => (
@@ -319,11 +366,7 @@ export function ChatRoom() {
                 </div>
                 <div className="flex items-center gap-1 rounded-2xl rounded-tl-md border border-border bg-surface-2 px-4 py-3">
                   {[0, 1, 2].map((d) => (
-                    <span
-                      key={d}
-                      className="acs-dot h-1.5 w-1.5 rounded-full bg-muted"
-                      style={{ animationDelay: `${d * 0.15}s` }}
-                    />
+                    <span key={d} className="acs-dot h-1.5 w-1.5 rounded-full bg-muted" style={{ animationDelay: `${d * 0.15}s` }} />
                   ))}
                 </div>
               </div>
@@ -333,12 +376,10 @@ export function ChatRoom() {
         <div ref={endRef} />
       </div>
 
-      {error ? (
-        <p className="border-t border-border px-4 py-2 text-sm text-danger">{error}</p>
-      ) : null}
+      {error ? <p className="border-t border-border px-4 py-2 text-sm text-danger">{error}</p> : null}
 
       <div className="border-t border-border p-3">
-        <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-2xl border border-border bg-surface-2 p-1.5 transition-colors focus-within:border-accent/60">
+        <div className="mx-auto flex max-w-2xl items-end gap-2 rounded-2xl border border-border bg-surface-2 p-1.5 transition-colors focus-within:border-accent/60">
           <textarea
             ref={taRef}
             value={text}
@@ -388,7 +429,8 @@ function CardView({
   onReject: (id: string) => void;
   onApproveAll: (ids: string[]) => void;
 }) {
-  const shell = "rounded-xl border border-border bg-surface p-3.5 text-sm";
+  // Asistan turunun bir parçası gibi görünsün: aynı yüzey + ince çerçeve.
+  const shell = "rounded-xl border border-border bg-surface-2 p-3.5 text-sm";
 
   if (card.type === "brief") {
     const data = card.data as {
@@ -420,26 +462,26 @@ function CardView({
 
   if (card.type === "holidays") {
     const items = (card.items as { date: string; name: string; kind: string }[]) ?? [];
+    const shown = items.slice(0, 8);
     return (
       <div className={shell}>
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted">
-          Yaklaşan Özel Günler
-        </p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Yaklaşan Özel Günler</p>
         <ul className="mt-2 space-y-1">
-          {items.slice(0, 10).map((h, i) => (
+          {shown.map((h, i) => (
             <li key={i} className="flex items-baseline gap-3">
               <span className="w-24 shrink-0 tabular-nums text-muted">{h.date}</span>
               <span>
                 {h.name}
                 {h.kind === "observance" ? (
-                  <span className="ml-2 text-[10px] uppercase tracking-wide text-muted">
-                    temalı
-                  </span>
+                  <span className="ml-2 text-[10px] uppercase tracking-wide text-muted">temalı</span>
                 ) : null}
               </span>
             </li>
           ))}
         </ul>
+        {items.length > shown.length ? (
+          <p className="mt-2 text-xs text-muted">+{items.length - shown.length} daha</p>
+        ) : null}
       </div>
     );
   }
@@ -450,11 +492,9 @@ function CardView({
       <div className={shell}>
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">Son Kararlar</p>
         <ul className="mt-2 space-y-1.5">
-          {items.slice(0, 6).map((d, i) => (
+          {items.slice(0, 5).map((d, i) => (
             <li key={i}>
-              <span className="mr-2 text-[10px] uppercase tracking-wide text-accent">
-                {d.kind}
-              </span>
+              <span className="mr-2 text-[10px] uppercase tracking-wide text-accent">{d.kind}</span>
               {d.title}
               {d.rationale ? <span className="block pl-3 text-muted">↳ {d.rationale}</span> : null}
             </li>
@@ -467,53 +507,50 @@ function CardView({
   if (card.type === "approvals") {
     const items = (card.items as ApprovalItem[]) ?? [];
     const pendingIds = items.map((a) => a.id).filter((id) => !acted[id]);
+    const shown = items.slice(0, 3);
     return (
       <div className={shell}>
-        {pendingIds.length > 1 ? (
-          <button
-            type="button"
-            onClick={() => onApproveAll(pendingIds)}
-            className="mb-3 rounded-lg bg-success px-3 py-1.5 text-xs font-medium text-black"
-          >
-            Tümünü onayla ({pendingIds.length})
-          </button>
-        ) : null}
-        <div className="divide-y divide-border">
-          {items.map((a) => (
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+            Onay bekleyen {items.length}
+          </p>
+          {pendingIds.length > 1 ? (
+            <button
+              type="button"
+              onClick={() => onApproveAll(pendingIds)}
+              className="rounded-lg bg-success px-2.5 py-1 text-xs font-medium text-black"
+            >
+              Tümünü onayla ({pendingIds.length})
+            </button>
+          ) : null}
+        </div>
+        <div className="mt-2 divide-y divide-border">
+          {shown.map((a) => (
             <div key={a.id} className="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
               {a.media_id ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={mediaContentUrl(a.media_id)}
-                  alt="İçerik"
-                  className="h-14 w-11 shrink-0 rounded-lg border border-border object-cover"
+                  alt=""
+                  className="h-12 w-9 shrink-0 rounded-md border border-border object-cover"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).style.display = "none";
+                  }}
                 />
               ) : null}
               <div className="min-w-0 flex-1">
-                <p className="truncate">{a.label ?? a.id.slice(0, 8)}</p>
+                <p className="truncate text-[13px]">{a.label ?? a.id.slice(0, 8)}</p>
                 {acted[a.id] ? (
                   <p className="text-xs text-success">{acted[a.id]}</p>
                 ) : (
                   <div className="mt-1.5 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onApprove(a.id)}
-                      className="rounded-lg bg-success px-2.5 py-1 text-xs font-medium text-black"
-                    >
+                    <button type="button" onClick={() => onApprove(a.id)} className="rounded-lg bg-success px-2.5 py-1 text-xs font-medium text-black">
                       Onayla
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => onRequestChanges(a.id)}
-                      className="rounded-lg border border-danger/50 px-2.5 py-1 text-xs text-danger"
-                    >
+                    <button type="button" onClick={() => onRequestChanges(a.id)} className="rounded-lg border border-danger/50 px-2.5 py-1 text-xs text-danger">
                       Değişiklik iste
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => onReject(a.id)}
-                      className="rounded-lg border border-border px-2.5 py-1 text-xs text-muted"
-                    >
+                    <button type="button" onClick={() => onReject(a.id)} className="rounded-lg border border-border px-2.5 py-1 text-xs text-muted">
                       Yayınlanmasın
                     </button>
                   </div>
@@ -522,6 +559,9 @@ function CardView({
             </div>
           ))}
         </div>
+        {items.length > shown.length ? (
+          <p className="mt-2 text-xs text-muted">+{items.length - shown.length} daha</p>
+        ) : null}
       </div>
     );
   }

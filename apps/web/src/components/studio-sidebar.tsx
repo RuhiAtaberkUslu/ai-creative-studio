@@ -30,7 +30,7 @@ const GROUPS: Group[] = [
 
 export function StudioSidebar({ active }: { active: string }) {
   return (
-    <aside className="flex w-64 shrink-0 flex-col border-r border-border bg-surface">
+    <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-surface md:flex">
       <div className="border-b border-border px-5 py-4">
         <p className="text-sm font-semibold tracking-wide">AI CREATIVE STUDIO</p>
         <p className="mt-0.5 text-xs text-muted">
