@@ -143,6 +143,9 @@ def brand_context(
     rejects = list_memory_items(db, brand_id, kind="reject", limit=max_items)
     if rejects:
         lines.append("- Kaçınılacaklar: " + "; ".join(f'"{_short(i.text)}"' for i in rejects))
+    insights = list_memory_items(db, brand_id, kind="insight", limit=max_items)
+    if insights:
+        lines.append("- İçgörüler: " + "; ".join(f'"{_short(i.text)}"' for i in insights))
 
     if not lines:
         return ""

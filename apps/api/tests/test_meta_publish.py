@@ -72,6 +72,13 @@ class _StubPublisher:
         return PublishResult(media_id="ig_media1", container_id="container1")
 
 
+class _NoUploadPost:
+    """Upload-Post yapılandırılmamış gibi davranır (test izolasyonu)."""
+
+    def is_configured(self) -> bool:
+        return False
+
+
 def _design(session: Session, tmp_path: Path):
     template_service.ensure_default_templates(session)
     brand = brand_service.create_brand(session, BrandCreate(name="Pub Brand"))
@@ -92,13 +99,16 @@ def _design(session: Session, tmp_path: Path):
 def test_publish_approval_success(session: Session, tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(get_settings(), "public_media_base_url", "https://tunnel.example")
     monkeypatch.setattr(get_settings(), "publishing_enabled", True)
+    monkeypatch.setattr(get_settings(), "publishing_test_user", "")
     design = _design(session, tmp_path)
     approval = approval_service.submit_for_approval(
         session, subject_type="design", subject_id=design.id
     )
     approval_service.decide(session, approval, approve=True)
 
-    result = publishing.publish_approval(session, approval, publisher=_StubPublisher())
+    result = publishing.publish_approval(
+        session, approval, publisher=_StubPublisher(), upload_post=_NoUploadPost()
+    )
     assert result.state == "published"
     assert result.meta["ig_media_id"] == "ig_media1"
 
@@ -108,12 +118,15 @@ def test_publish_approval_failure_marks_failed(
 ) -> None:
     monkeypatch.setattr(get_settings(), "public_media_base_url", "https://tunnel.example")
     monkeypatch.setattr(get_settings(), "publishing_enabled", True)
+    monkeypatch.setattr(get_settings(), "publishing_test_user", "")
     design = _design(session, tmp_path)
     approval = approval_service.submit_for_approval(
         session, subject_type="design", subject_id=design.id
     )
     approval_service.decide(session, approval, approve=True)
 
-    result = publishing.publish_approval(session, approval, publisher=_StubPublisher(fail=True))
+    result = publishing.publish_approval(
+        session, approval, publisher=_StubPublisher(fail=True), upload_post=_NoUploadPost()
+    )
     assert result.state == "failed"
     assert result.error

@@ -82,6 +82,40 @@ class UploadPostPublisher:
         except ValueError:
             return {"raw": response.text}
 
+    def _get(self, path: str, params: dict | None = None) -> dict:
+        """Salt-okuma GET çağrısı (istatistik vb.). Yazma yapmaz."""
+        self._check()
+        headers = {"Authorization": f"Apikey {self.api_key}"}
+        with self._client_ctx() as client:
+            try:
+                response = client.get(
+                    f"{self.base_url}{path}", params=params or None, headers=headers
+                )
+            except httpx.HTTPError as exc:
+                raise AppError(
+                    f"Upload-Post'a ulaşılamadı: {exc}", status_code=502, code="upload_post_error"
+                ) from exc
+        if response.status_code != 200:
+            raise AppError(
+                f"Upload-Post hatası (HTTP {response.status_code}): {response.text[:300]}",
+                status_code=502,
+                code="upload_post_error",
+            )
+        try:
+            return response.json()
+        except ValueError:
+            return {"raw": response.text}
+
+    def get_post_analytics(self, request_id: str, *, platform: str | None = None) -> dict:
+        """Bir yayının platform metrikleri (salt-okuma)."""
+        params = {"platform": platform} if platform else None
+        return self._get(f"/api/uploadposts/post-analytics/{request_id}", params)
+
+    def get_total_impressions(self, *, platform: str | None = None) -> dict:
+        """Hesap toplam görüntüleme/erişim özeti (salt-okuma)."""
+        params = {"platform": platform} if platform else None
+        return self._get(f"/api/uploadposts/total-impressions/{self.user}", params)
+
     def publish_image(self, image_bytes: bytes, caption: str | None = None) -> UploadPostResult:
         self._check()
         files = [("photos[]", ("gorsel.jpg", image_bytes, "image/jpeg"))]

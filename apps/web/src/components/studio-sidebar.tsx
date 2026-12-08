@@ -11,6 +11,7 @@ const GROUPS: Group[] = [
       { name: "İçerik Stüdyosu", href: "/content" },
       { name: "Takvim", href: "/calendar" },
       { name: "Onaylar", href: "/approvals" },
+      { name: "İstatistik", href: "/analytics" },
     ],
   },
   { label: "Marka", items: [{ name: "Marka", href: "/brands" }] },

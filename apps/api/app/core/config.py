@@ -110,6 +110,11 @@ class Settings(BaseSettings):
     # Doluyken başka profil (canlı "erova") yayına kapatılır.
     publishing_test_user: str = ""
 
+    # --- Faz 2: İstatistik (SALT-OKUMA) ---
+    # Yayınlanan içeriğin platform metriklerini periyodik topla. Hiçbir yazma
+    # çağrısı yapmaz; yayın durumundan bağımsızdır.
+    analytics_enabled: bool = True
+
     @property
     def is_development(self) -> bool:
         return self.app_env == "development"

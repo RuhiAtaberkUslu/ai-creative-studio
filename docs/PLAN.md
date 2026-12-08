@@ -71,9 +71,9 @@ ortam/kasada · sağlayıcı seçimi yöneticide · ücretli test yalnızca aç�
 ### Track 4 — Öğrenme (Faz 2)
 | ID | İş | Boyut | Bağımlılık | Not |
 |---|---|---|---|---|
-| F2a | **Insights toplayıcı** (`performance_snapshots`) | M | P8a | Meta 48 sa gecikme |
-| F2b | **Hafıza güncelleme** (beğeni/ret + insights → ağırlık) | M | P3, F2a | Planı besler |
-| F2c | **Prompt/plan entegrasyonu** (en iyi/kötü örnekler, kontrollü) | S–M | F2b | Agent PERCEIVE’a girer |
+| F2a | **Insights toplayıcı** (`performance_snapshots`) | M | P8a | ✅ TAMAMLANDI — Upload-Post salt-okuma; per-post metrik + hesap özeti; `/analytics` paneli; Celery beat (6 saat) |
+| F2b | **Hafıza güncelleme** (beğeni/ret + insights → ağırlık) | M | P3, F2a | ✅ (insights→hafıza: etkileşim>0 ise gerçek metrikten içgörü; beğeni/ret zaten P3'te) |
+| F2c | **Prompt/plan entegrasyonu** (en iyi/kötü örnekler, kontrollü) | S–M | F2b | ◐ Kısmî — içgörüler `brand_context`'e eklendi (brief/üretimi besler) |
 
 ### Track 5 — SaaS (Faz 3)
 | ID | İş | Boyut | Bağımlılık | Not |

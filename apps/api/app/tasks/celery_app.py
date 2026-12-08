@@ -18,6 +18,7 @@ celery_app = Celery(
     include=[
         "app.tasks.health",
         "app.tasks.agent",
+        "app.tasks.analytics",
         "app.tasks.brand_extract",
         "app.tasks.brief",
         "app.tasks.imagegen",
@@ -49,6 +50,11 @@ celery_app.conf.update(
         "publish-due": {
             "task": "app.tasks.publishing.publish_due",
             "schedule": crontab(minute="*/5"),
+        },
+        # Yayınlanmış içeriklerin metriklerini topla (her 6 saat; ANALYTICS_ENABLED ise).
+        "analytics-collect": {
+            "task": "app.tasks.analytics.collect_due",
+            "schedule": crontab(minute=0, hour="*/6"),
         },
     },
 )
