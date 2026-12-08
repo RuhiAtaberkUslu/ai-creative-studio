@@ -170,3 +170,17 @@ def test_chat_provider_defaults_local(session: Session, project, monkeypatch) ->
     chat = chat_service.create_session(session, project_id=project.id)
     provider = chat_service._resolve_provider(session, chat)
     assert provider.name == "ollama"
+
+
+def test_to_llm_tool_message_includes_tool_call_id() -> None:
+    """OpenRouter çok-turlu geçmişte tool mesajlarında tool_call_id ister."""
+    import uuid as _uuid
+
+    from app.models.chat import ChatMessage
+
+    msg = ChatMessage(
+        session_id=_uuid.uuid4(), role="tool", content="ok",
+        meta={"tool_call_id": "abc123"},
+    )
+    payload = chat_service._to_llm(msg)
+    assert payload["tool_call_id"] == "abc123"

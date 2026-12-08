@@ -253,7 +253,11 @@ def _to_llm(message: ChatMessage) -> dict:
             ],
         }
     if message.role == "tool":
-        return {"role": "tool", "content": message.content}
+        payload = {"role": "tool", "content": message.content}
+        tool_call_id = (message.meta or {}).get("tool_call_id")
+        if tool_call_id:
+            payload["tool_call_id"] = tool_call_id
+        return payload
     return {"role": message.role, "content": message.content}
 
 
