@@ -7,10 +7,12 @@ dürüstçe hata verir (sahte yayın yok).
 
 from __future__ import annotations
 
+import io
 import types
 import uuid
 from datetime import datetime, timezone
 
+from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -18,11 +20,14 @@ from app.core.config import get_settings
 from app.core.errors import AppError
 from app.models.approval import Approval
 from app.models.design import Design
+from app.models.media import MediaFile
 from app.models.project import Campaign, Tour
 from app.models.video import Video
 from app.services import caption as caption_service
 from app.services.audit import record_audit
 from app.services.meta_publish import get_meta_publisher
+from app.services.upload_post import get_upload_post_publisher
+from app.storage import get_storage
 
 
 def _utcnow() -> datetime:
@@ -74,6 +79,16 @@ def public_media_url(base: str, info: dict) -> str:
     return f"{base}/api/v1/media/{info['media_id']}/content"
 
 
+def _to_jpeg(data: bytes) -> bytes:
+    try:
+        image = Image.open(io.BytesIO(data)).convert("RGB")
+    except Exception:  # noqa: BLE001
+        return data
+    buffer = io.BytesIO()
+    image.save(buffer, format="JPEG", quality=92)
+    return buffer.getvalue()
+
+
 def publish_approval(
     db: Session,
     approval: Approval,
@@ -81,23 +96,11 @@ def publish_approval(
     caption: str | None = None,
     is_ai_generated: bool = True,
     publisher=None,
+    upload_post=None,
+    storage=None,
 ) -> Approval:
     settings = get_settings()
-    base = (settings.public_media_base_url or "").strip()
-    publisher = publisher or get_meta_publisher()
-    if not publisher.is_configured():
-        raise AppError(
-            "Meta yayın yapılandırılmadı (META_* / token).",
-            status_code=503,
-            code="meta_not_configured",
-        )
-    if not base:
-        raise AppError(
-            "Public medya adresi yok (PUBLIC_MEDIA_BASE_URL).",
-            status_code=503,
-            code="public_url_missing",
-        )
-
+    storage = storage or get_storage()
     info = _resolve(db, approval.subject_type, approval.subject_id)
     if info is None:
         raise AppError(
@@ -105,18 +108,50 @@ def publish_approval(
             status_code=404,
             code="no_media",
         )
-
-    media_url = public_media_url(base, info)
     cap = caption or _caption(db, info["campaign_id"], info["project_id"])
 
+    up = upload_post or get_upload_post_publisher()
+    meta = publisher or get_meta_publisher()
+
     try:
-        result = publisher.publish_media(
-            media_url=media_url,
-            caption=cap,
-            kind=info["kind"],
-            media_type="REELS" if info["kind"] == "video" else None,
-            is_ai_generated=is_ai_generated,
-        )
+        if up.is_configured():
+            media = db.get(MediaFile, info["media_id"])
+            if media is None:
+                raise AppError("Medya bulunamadı.", status_code=404, code="no_media")
+            data = storage.read(media.storage_key)
+            if info["kind"] == "image":
+                result = up.publish_image(_to_jpeg(data), cap)
+            else:
+                result = up.publish_video(data, cap)
+            approval.meta = {
+                **(approval.meta or {}), "publisher": "upload-post", "result": result.raw,
+            }
+        elif meta.is_configured():
+            base = (settings.public_media_base_url or "").strip()
+            if not base:
+                raise AppError(
+                    "Public medya adresi yok (PUBLIC_MEDIA_BASE_URL).",
+                    status_code=503,
+                    code="public_url_missing",
+                )
+            meta_result = meta.publish_media(
+                media_url=public_media_url(base, info),
+                caption=cap,
+                kind=info["kind"],
+                media_type="REELS" if info["kind"] == "video" else None,
+                is_ai_generated=is_ai_generated,
+            )
+            approval.meta = {
+                **(approval.meta or {}), "publisher": "meta",
+                "ig_media_id": meta_result.media_id, "container_id": meta_result.container_id,
+                "caption": cap,
+            }
+        else:
+            raise AppError(
+                "Yayın sağlayıcısı yapılandırılmadı (Upload-Post ya da Meta).",
+                status_code=503,
+                code="publisher_not_configured",
+            )
     except AppError as exc:
         approval.state = "failed"
         approval.error = exc.message
@@ -127,15 +162,9 @@ def publish_approval(
     approval.state = "published"
     approval.published_at = _utcnow()
     approval.error = None
-    approval.meta = {
-        **(approval.meta or {}),
-        "ig_media_id": result.media_id,
-        "container_id": result.container_id,
-        "caption": cap,
-    }
     record_audit(
         db, action="approval.published", entity_type=approval.subject_type,
-        entity_id=approval.subject_id, detail={"ig_media_id": result.media_id},
+        entity_id=approval.subject_id, detail={"publisher": approval.meta.get("publisher")},
     )
     db.commit()
     db.refresh(approval)

@@ -1,7 +1,31 @@
-# META (INSTAGRAM) YAYIN KURULUMU — P8
+# YAYIN (INSTAGRAM) KURULUMU — P8
 
-Kod tarafı hazır. Yayın **Facebook Login (Page'li)** yoluyla çalışır.
-Aşağıdaki değerler yalnızca `.env`'e yazılır (sohbete **yazma**).
+İki yol var. **Önerilen: Upload-Post** (Meta uygulaması/Page/app review **gerekmez**).
+Değerler yalnızca `.env`'e yazılır (sohbete **yazma**).
+
+## YOL 1 — Upload-Post (kolay, önerilen)
+1. `https://app.upload-post.com` → üye ol (ücretsiz: ayda 10 gönderi, kredi kartı yok).
+2. **Connect → Instagram** → hesabını bağla.
+3. Panelden **API Key** ve **profile/user adını** (ör. `erova`) al.
+4. `.env`:
+   ```
+   UPLOAD_POST_API_KEY=<api key>
+   UPLOAD_POST_USER=erova
+   ```
+5. `docker compose up -d api worker beat`
+6. Arayüzde onaylı içerikte **Yayınla** → Instagram'a gider. Medya **doğrudan dosya**
+   yüklenir → public URL/tünel **gerekmez**.
+
+API: `POST https://api.upload-post.com/api/upload_photos` (görsel) / `/api/upload` (video),
+başlık `Authorization: Apikey <key>`. Sağlayıcı: `app/services/upload_post.py`.
+
+---
+
+## YOL 2 — Meta (Facebook Login) — yedek
+Kod tarafı hazırdır; Upload-Post yapılandırılmazsa bu yol denenir.
+`graph.facebook.com` üzerinden container → status → `media_publish` akışı.
+Aşağıdaki değerler `.env`'e yazılır.
+
 
 ## Ön koşullar
 1. **Instagram hesabı Business** ✅ (Story için de şart).

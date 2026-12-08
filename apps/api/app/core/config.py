@@ -97,6 +97,11 @@ class Settings(BaseSettings):
     meta_api_version: str = "v23.0"
     public_media_base_url: str = ""   # medyanın herkese açık taban adresi (tünel/sunucu)
 
+    # --- Upload-Post (yönetilen yayın; Meta uygulaması gerekmez) ---
+    upload_post_api_key: str = ""
+    upload_post_user: str = ""        # panelde belirlediğin profil adı
+    upload_post_base_url: str = "https://api.upload-post.com"
+
     @property
     def is_development(self) -> bool:
         return self.app_env == "development"
