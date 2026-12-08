@@ -437,6 +437,9 @@ export function ChatRoom() {
   );
 }
 
+/** Kanonik durumdan CANLI yeniden çekilebilen kart türleri. */
+const LIVE_TYPES = new Set(["brief", "approvals", "requests", "decisions", "holidays", "plan"]);
+
 /** Bir mesajdaki kartı, kanonik durumdan CANLI olarak yeniden çeker. */
 function LiveCard({
   descriptor,
@@ -459,8 +462,10 @@ function LiveCard({
 }) {
   const [live, setLive] = useState<Card | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const isLive = LIVE_TYPES.has(descriptor.type);
 
   useEffect(() => {
+    if (!isLive) return;
     let active = true;
     api
       .post<{ card: Card | null }>("/api/v1/chat/cards", {
@@ -479,8 +484,20 @@ function LiveCard({
     return () => {
       active = false;
     };
-  }, [descriptor.type, descriptor.run_id, projectId, refreshKey]);
+  }, [isLive, descriptor.type, descriptor.run_id, projectId, refreshKey]);
 
+  if (!isLive) {
+    return (
+      <CardView
+        card={descriptor}
+        acted={acted}
+        onApprove={onApprove}
+        onRequestChanges={onRequestChanges}
+        onReject={onReject}
+        onApproveAll={onApproveAll}
+      />
+    );
+  }
   if (!loaded) {
     return <div className="h-14 animate-pulse rounded-xl border border-border bg-surface-2" />;
   }
@@ -791,6 +808,147 @@ function CardView({
             </li>
           ))}
         </ul>
+      </div>
+    );
+  }
+
+  if (card.type === "tours") {
+    const items = (card.items as { id: string; name: string; destination: string | null; price: number | null; currency: string | null; start_date: string | null; duration_days: number | null }[]) ?? [];
+    return (
+      <div className={shell}>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Turlar</p>
+        <ul className="mt-2 space-y-1.5">
+          {items.map((t) => (
+            <li key={t.id} className="flex items-baseline justify-between gap-3">
+              <span className="truncate">
+                {t.name} <span className="text-muted">· {t.destination ?? "-"}</span>
+              </span>
+              <span className="shrink-0 tabular-nums text-muted">
+                {t.price != null ? `${t.price.toLocaleString("tr-TR")} ${t.currency ?? ""}` : ""}
+                {t.duration_days ? ` · ${t.duration_days}g` : ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
+  if (card.type === "tour") {
+    const t = card.tour as { name: string; destination: string | null; duration_days: number | null; price: number | null; currency: string | null; inclusions: string[]; exclusions: string[]; itinerary_count: number; campaign_goal: string | null };
+    return (
+      <div className={shell}>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t.name}</p>
+        <p className="mt-1 text-muted">
+          {t.destination ?? "-"} · {t.duration_days ?? "?"} gün
+          {t.price != null ? ` · ${t.price.toLocaleString("tr-TR")} ${t.currency ?? ""}` : ""}
+        </p>
+        {t.campaign_goal ? <p className="mt-1 text-muted">Hedef: {t.campaign_goal}</p> : null}
+        {t.inclusions.length || t.exclusions.length ? (
+          <p className="mt-1 text-muted">
+            Dahil: {t.inclusions.length} · Hariç: {t.exclusions.length} · Program: {t.itinerary_count}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
+  if (card.type === "calendar") {
+    const items = (card.items as { date: string | null; kind: string; status: string }[]) ?? [];
+    return (
+      <div className={shell}>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Takvim</p>
+        <ul className="mt-2 space-y-1">
+          {items.map((c, i) => (
+            <li key={i} className="flex items-baseline justify-between gap-3">
+              <span className="tabular-nums text-muted">{c.date ?? "-"}</span>
+              <span className="truncate">{c.kind}</span>
+              <span className="shrink-0 text-[10px] uppercase tracking-wide text-muted">{c.status}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
+  if (card.type === "designs") {
+    const items = (card.items as { id: string; kind: string; status: string; media_id: string }[]) ?? [];
+    return (
+      <div className={shell}>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Tasarımlar</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {items.map((d) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={d.id}
+              src={mediaContentUrl(d.media_id)}
+              alt=""
+              title={`${d.kind} · ${d.status}`}
+              className="h-20 w-16 rounded-lg border border-border object-cover"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).style.display = "none";
+              }}
+            />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (card.type === "videos") {
+    const items = (card.items as { id: string; title: string; status: string }[]) ?? [];
+    return (
+      <div className={shell}>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Videolar</p>
+        <ul className="mt-2 space-y-1">
+          {items.map((v) => (
+            <li key={v.id} className="flex items-baseline justify-between gap-3">
+              <span className="truncate">{v.title}</span>
+              <span className="shrink-0 text-[10px] uppercase tracking-wide text-muted">{v.status}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
+  if (card.type === "metrics") {
+    const items = (card.items as { platform: string; url: string | null; interactions: number; likes: number | null; reach: number | null; views: number | null }[]) ?? [];
+    return (
+      <div className={shell}>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+          Performans · toplam {String(card.total ?? 0)}
+        </p>
+        <ul className="mt-2 space-y-1.5">
+          {items.slice(0, 6).map((m, i) => (
+            <li key={i} className="flex items-baseline justify-between gap-3">
+              {m.url ? (
+                <a href={m.url} target="_blank" rel="noreferrer" className="truncate text-accent underline underline-offset-2">
+                  {m.platform}
+                </a>
+              ) : (
+                <span>{m.platform}</span>
+              )}
+              <span className="shrink-0 tabular-nums text-muted">
+                {m.interactions} etk. · {m.likes ?? 0} beğeni · {m.reach ?? m.views ?? 0} erişim
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
+  if (card.type === "brand") {
+    const d = card.data as { tone: string | null; summary: string | null; likes: string[]; rejects: string[]; insights: string[]; cadence: Record<string, unknown>; autonomy: string | null };
+    return (
+      <div className={shell}>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Marka Profili</p>
+        {d.tone ? <p className="mt-1">Ton: {d.tone}</p> : null}
+        {d.summary ? <p className="mt-1 text-muted">{d.summary}</p> : null}
+        {d.likes.length ? <p className="mt-1 text-muted">Beğenilen: {d.likes.slice(0, 3).join("; ")}</p> : null}
+        {d.rejects.length ? <p className="mt-1 text-muted">Kaçınılacak: {d.rejects.slice(0, 3).join("; ")}</p> : null}
+        {d.insights.length ? <p className="mt-1 text-muted">İçgörüler: {d.insights.slice(0, 3).join("; ")}</p> : null}
       </div>
     );
   }
