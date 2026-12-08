@@ -37,3 +37,6 @@ data/*
 # --- Crafting Apps entegrasyonu ---
 tooling/craft/vendor/
 dist/
+
+# Impeccable screenshot artefaktları
+.impeccable/

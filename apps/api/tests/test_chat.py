@@ -103,3 +103,46 @@ def test_chat_api_create_and_list(client, project) -> None:
     r3 = client.get(f"/api/v1/chat/sessions?project_id={project.id}")
     assert r3.status_code == 200
     assert any(s["id"] == sid for s in r3.json())
+
+
+def test_add_event_recorded(session: Session, project) -> None:
+    chat = chat_service.create_session(session, project_id=project.id)
+    chat_service.add_event(session, chat, "Bir içeriği onayladın.")
+    msgs = chat_service.list_messages(session, chat.id)
+    assert msgs[-1].role == "event"
+    assert "onayladın" in msgs[-1].content
+
+
+def test_event_endpoint(client, project) -> None:
+    sid = client.post("/api/v1/chat/sessions", json={"project_id": str(project.id)}).json()["id"]
+    r = client.post(f"/api/v1/chat/sessions/{sid}/events", json={"text": "test olay"})
+    assert r.status_code == 200
+    assert r.json()["role"] == "event"
+
+
+def test_live_cards_endpoint(client, project) -> None:
+    r = client.post(
+        "/api/v1/chat/cards", json={"type": "brief", "project_id": str(project.id)}
+    )
+    assert r.status_code == 200
+    assert r.json()["card"]["type"] == "brief"
+
+    r2 = client.post(
+        "/api/v1/chat/cards", json={"type": "approvals", "project_id": str(project.id)}
+    )
+    assert r2.status_code == 200
+
+
+def test_plan_card_live(session: Session, project) -> None:
+    from app.models.agent import AgentRun
+
+    run = AgentRun(
+        project_id=project.id, goal="x", trigger="manual", status="planned",
+        plan={"tasks": [{"kind": "poster", "format": "4:5"}, {"kind": "story", "format": "9:16"}]},
+        steps=[], budget={},
+    )
+    session.add(run)
+    session.commit()
+    result = tools_registry.execute(session, project.id, "plan_card", {"run_id": str(run.id)})
+    assert result["card"]["type"] == "plan"
+    assert len(result["card"]["items"]) == 2

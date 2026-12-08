@@ -7,11 +7,33 @@ import uuid
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from app.agent import tools_registry
 from app.db.session import get_db
-from app.schemas.chat import MessageCreate, MessageRead, SessionCreate, SessionRead
+from app.schemas.chat import (
+    CardRequest,
+    CardResponse,
+    EventCreate,
+    MessageCreate,
+    MessageRead,
+    SessionCreate,
+    SessionRead,
+)
 from app.services import chat as chat_service
 
 router = APIRouter(prefix="/chat", tags=["chat"])
+
+
+@router.post("/cards", response_model=CardResponse)
+def live_card(data: CardRequest, db: Session = Depends(get_db)) -> CardResponse:
+    """Bir kartın GÜNCEL (canlı) halini kanonik durumdan döndürür."""
+    tool = tools_registry.LIVE_CARD_TOOLS.get(data.type)
+    if tool is None:
+        return CardResponse(card=None)
+    args: dict = dict(data.params or {})
+    if data.run_id:
+        args["run_id"] = str(data.run_id)
+    result = tools_registry.execute(db, data.project_id, tool, args)
+    return CardResponse(card=result.get("card"))
 
 
 @router.get("/sessions", response_model=list[SessionRead])
@@ -49,3 +71,13 @@ def send_message(
     session = chat_service.get_or_404(db, session_id)
     assistant = chat_service.respond(db, session, data.text)
     return MessageRead.model_validate(assistant)
+
+
+@router.post("/sessions/{session_id}/events", response_model=MessageRead)
+def add_event(
+    session_id: uuid.UUID, data: EventCreate, db: Session = Depends(get_db)
+) -> MessageRead:
+    """Kullanıcının sistemde yaptığı bir işlemi kaydeder (ajan haberdar olur)."""
+    session = chat_service.get_or_404(db, session_id)
+    message = chat_service.add_event(db, session, data.text)
+    return MessageRead.model_validate(message)

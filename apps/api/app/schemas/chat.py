@@ -28,6 +28,21 @@ class MessageCreate(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
 
 
+class EventCreate(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+
+
+class CardRequest(BaseModel):
+    type: str = Field(pattern="^(brief|approvals|requests|decisions|holidays|plan)$")
+    project_id: uuid.UUID | None = None
+    run_id: uuid.UUID | None = None
+    params: dict = {}
+
+
+class CardResponse(BaseModel):
+    card: dict | None = None
+
+
 class MessageRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

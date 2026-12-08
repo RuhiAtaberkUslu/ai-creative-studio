@@ -89,6 +89,9 @@ def _system_prompt(db: Session, session: ChatSession) -> str:
 
 
 def _to_llm(message: ChatMessage) -> dict:
+    if message.role == "event":
+        # Kullanıcının sistemde yaptığı işlem → ajanın bağlamına girer.
+        return {"role": "user", "content": f"[otomatik bildirim] {message.content}"}
     if message.role == "assistant" and message.tool_calls:
         return {
             "role": "assistant",
@@ -116,6 +119,17 @@ def _store_message(db: Session, session: ChatSession, **fields) -> ChatMessage:
     db.commit()
     db.refresh(message)
     return message
+
+
+def add_event(db: Session, session: ChatSession, text: str) -> ChatMessage:
+    """Kullanıcının sistemde yaptığı bir işlemi (onay/revizyon/istek…) kaydeder.
+
+    Böylece bir sonraki asistan turunda ajan bu işlemden haberdar olur.
+    """
+    clean = (text or "").strip()
+    if not clean:
+        raise ValidationError("Olay metni boş olamaz.")
+    return _store_message(db, session, role="event", content=clean[:500])
 
 
 def respond(

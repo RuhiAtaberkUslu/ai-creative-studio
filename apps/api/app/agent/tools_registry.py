@@ -149,14 +149,7 @@ def create_plan(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
         f"Plan hazır: {len(tasks)} görev. "
         f"Teşhis: {plan.get('diagnosis') or '-'}"
     )
-    card = {
-        "type": "plan",
-        "run_id": str(run.id),
-        "diagnosis": plan.get("diagnosis"),
-        "summary": plan.get("summary"),
-        "items": items,
-    }
-    return {"summary": summary, "data": {"run_id": str(run.id), "tasks": tasks}, "card": card}
+    return {"summary": summary, "data": {"run_id": str(run.id), "tasks": tasks}, "card": _plan_card(run)}
 
 
 def approve_contents(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
@@ -253,6 +246,10 @@ def remove_plan_task(db: Session, project_id: uuid.UUID | None, args: dict) -> d
     if run is None:
         return {"summary": "Çalışma bulunamadı.", "card": None}
     run = orchestrator.remove_task(db, run, index)
+    return {"summary": f"{index}. görev çıkarıldı.", "card": _plan_card(run)}
+
+
+def _plan_card(run) -> dict:  # noqa: ANN001
     tasks = (run.plan or {}).get("tasks") or []
     items = [
         {
@@ -263,15 +260,23 @@ def remove_plan_task(db: Session, project_id: uuid.UUID | None, args: dict) -> d
         for i, t in enumerate(tasks, start=1)
     ]
     return {
-        "summary": f"{index}. görev çıkarıldı. Kalan {len(tasks)} görev.",
-        "data": {"run_id": str(run.id)},
-        "card": {
-            "type": "plan",
-            "run_id": str(run.id),
-            "diagnosis": (run.plan or {}).get("diagnosis"),
-            "items": items,
-        },
+        "type": "plan",
+        "run_id": str(run.id),
+        "diagnosis": (run.plan or {}).get("diagnosis"),
+        "items": items,
     }
+
+
+def plan_card(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
+    """Güncel planı (canlı görünüm) döndürür."""
+    run_id = args.get("run_id")
+    if not run_id:
+        return {"summary": "Çalışma yok.", "card": None}
+    run = orchestrator.get_run(db, uuid.UUID(str(run_id)))
+    if run is None:
+        return {"summary": "Çalışma bulunamadı.", "card": None}
+    tasks = (run.plan or {}).get("tasks") or []
+    return {"summary": f"{len(tasks)} görev", "card": _plan_card(run)}
 
 
 # --- kayıt defteri ---
@@ -386,6 +391,25 @@ TOOLS: dict[str, dict] = {
         },
         "handler": remove_plan_task,
     },
+    "plan_card": {
+        "desc": "Bir çalışmanın güncel planını (canlı görünüm) döndürür.",
+        "params": {
+            "type": "object",
+            "properties": {"run_id": {"type": "string"}},
+            "required": ["run_id"],
+        },
+        "handler": plan_card,
+    },
+}
+
+# Sohbet arayüzünün CANLI yeniden çekebileceği kart türleri (salt-okuma araçlar).
+LIVE_CARD_TOOLS: dict[str, str] = {
+    "brief": "get_status_brief",
+    "approvals": "list_pending_approvals",
+    "requests": "list_requests",
+    "decisions": "list_recent_decisions",
+    "holidays": "upcoming_holidays",
+    "plan": "plan_card",
 }
 
 
