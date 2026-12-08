@@ -41,6 +41,20 @@ class ProviderHealth:
     detail: str = ""
 
 
+@dataclass
+class ToolCall:
+    id: str
+    name: str
+    arguments: dict = field(default_factory=dict)
+
+
+@dataclass
+class ChatResponse:
+    text: str = ""
+    tool_calls: list[ToolCall] = field(default_factory=list)
+    raw: dict = field(default_factory=dict)
+
+
 class TextProvider(ABC):
     name: str
 
@@ -56,6 +70,20 @@ class TextProvider(ABC):
         think: bool | None = None,
     ) -> TextResult:
         """Metin üretir. Yapılandırma yoksa ``ProviderNotConfigured`` fırlatır."""
+
+    def chat(
+        self,
+        messages: list[dict],
+        *,
+        tools: list[dict] | None = None,
+        temperature: float = 0.4,
+    ) -> ChatResponse:
+        """Tool-calling destekli çok-turlu sohbet. Destek yoksa hata fırlatır."""
+        from app.core.errors import ProviderNotConfigured
+
+        raise ProviderNotConfigured(
+            f"{self.name} sağlayıcısı tool-calling (chat) desteklemiyor."
+        )
 
     @abstractmethod
     def health(self) -> ProviderHealth:

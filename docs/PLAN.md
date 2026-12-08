@@ -120,6 +120,20 @@ strateji + gözetim + olay tetikleme + otonomi seviyeleri (yayın hep kapılı).
 | A4 | **Olay tetikleme**: yeni tur / tarih yaklaştı / performans düştü / boş takvim | M | A1 | M4 |
 | A5 | **Kontrol Odası (tam)**: sıradaki aksiyonlar, KPI trendi, öğrendikleri | M | A1, A3 | M5 |
 | A6 | **Otonomi L1/L2** uygulaması (üret/zamanla; yayın kapılı) | M | A2 | M6 |
+### Track 9 — Sohbet/Asistan (Faz B) — ÇEKİRDEK
+**Amaç:** Müşterinin doğal dille konuştuğu **chatbot**, yazdığımız tüm modülleri
+**araç (tool)** olarak kullanır. Sohbetten çıkmadan göster/onayla/ekle. Oturumlar
+**senkron** (kanonik durum ortak). Gizli döngü: mesaj → LLM(tool-calling) → araç → gerçek sonuç → cevap + **inline kartlar**.
+
+| ID | İş | Boyut | Bağımlılık | Not |
+|---|---|---|---|---|
+| B1 | **Chat çekirdeği**: session/message + tool-calling (Ollama/OpenRouter) + araç defteri + sohbet ekranı | L | A1 | ✅ TAMAMLANDI — `/chat`, `tools_registry`, `/api/v1/chat`; inline: durum/onay/özel günler/kararlar/plan |
+| B2 | **Inline aksiyonlar (tam)**: planı sohbetten düzenle, toplu onay, "değiştir/yayınlanmasın", revizyon kutusu, ek istek formu | M | B1 | sıradaki |
+| B3 | **Toplantı/oturum**: gündem + sözel durum özeti + briefing dosyası; kararları hafızaya | M | B1, A1 | |
+| B4 | **Ses kaydı → transcript** (Whisper; yerel) | S–M | B1 | sonraya bırakıldı |
+| B5 | **E-posta bildirimleri** (durum/briefing) | S | B1 | |
+| B6 | **Topluluk/DM yönetimi** (yorum/DM → **insan onaylı taslak**) | M | B1 | önce test hesabı; yazma kapılı |
+| B7 | **Çok-kiracılı** asistan (her müşterinin kendi oturumu/planı) | M | B1 | SaaS çekirdeği |
 
 ---
 

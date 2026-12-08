@@ -9,11 +9,18 @@ ayarıyla etkinleşir.
 from __future__ import annotations
 
 import contextlib
+import json
 
 import httpx
 
 from app.core.errors import ProviderNotConfigured, ProviderUnavailable
-from app.providers.base import ProviderHealth, TextProvider, TextResult
+from app.providers.base import (
+    ChatResponse,
+    ProviderHealth,
+    TextProvider,
+    TextResult,
+    ToolCall,
+)
 
 
 class OpenRouterTextProvider(TextProvider):
@@ -44,6 +51,25 @@ class OpenRouterTextProvider(TextProvider):
             raise ProviderNotConfigured("OpenRouter API anahtarı yok (OPENROUTER_API_KEY).")
         if not self.model:
             raise ProviderNotConfigured("OpenRouter metin modeli tanımlı değil.")
+
+    @staticmethod
+    def _sanitize(messages: list[dict]) -> list[dict]:
+        """OpenAI formatı: tool_call ``arguments`` JSON STRING olmalı."""
+        out: list[dict] = []
+        for message in messages:
+            item = dict(message)
+            if item.get("tool_calls"):
+                fixed = []
+                for call in item["tool_calls"]:
+                    fn = dict(call.get("function") or {})
+                    args = fn.get("arguments")
+                    if not isinstance(args, str):
+                        args = json.dumps(args or {}, ensure_ascii=False)
+                    fn["arguments"] = args
+                    fixed.append({**call, "type": "function", "function": fn})
+                item["tool_calls"] = fixed
+            out.append(item)
+        return out
 
     def generate(
         self,
@@ -93,6 +119,53 @@ class OpenRouterTextProvider(TextProvider):
         if not content:
             raise ProviderUnavailable("OpenRouter boş yanıt döndürdü.")
         return TextResult(text=content, model=self.model, raw=data)
+
+    def chat(
+        self,
+        messages: list[dict],
+        *,
+        tools: list[dict] | None = None,
+        temperature: float = 0.4,
+    ) -> ChatResponse:
+        self._check_configured()
+        payload: dict = {
+            "model": self.model,
+            "messages": self._sanitize(messages),
+            "temperature": temperature,
+        }
+        if tools:
+            payload["tools"] = tools
+        headers = {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}
+        with self._client_ctx() as client:
+            try:
+                response = client.post(
+                    f"{self.base_url}/chat/completions", json=payload, headers=headers
+                )
+            except httpx.HTTPError as exc:
+                raise ProviderUnavailable(f"OpenRouter'a ulaşılamadı: {exc}") from exc
+        if response.status_code != 200:
+            raise ProviderUnavailable(
+                f"OpenRouter hata döndürdü (HTTP {response.status_code}): {response.text[:200]}"
+            )
+        data = response.json()
+        choices = data.get("choices") or []
+        message = choices[0].get("message", {}) if choices else {}
+        text = (message.get("content") or "").strip()
+        calls: list[ToolCall] = []
+        for i, call in enumerate(message.get("tool_calls") or []):
+            fn = call.get("function") or {}
+            args = fn.get("arguments")
+            if isinstance(args, str):
+                try:
+                    args = json.loads(args)
+                except ValueError:
+                    args = {"_raw": args}
+            if not isinstance(args, dict):
+                args = {}
+            calls.append(
+                ToolCall(id=str(call.get("id") or f"call_{i}"), name=fn.get("name") or "", arguments=args)
+            )
+        return ChatResponse(text=text, tool_calls=calls, raw=data)
 
     def health(self) -> ProviderHealth:
         configured = bool(self.api_key and self.model)

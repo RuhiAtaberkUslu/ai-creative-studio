@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 import contextlib
+import json
 
 import httpx
 
 from app.core.errors import ProviderNotConfigured, ProviderUnavailable
-from app.providers.base import ProviderHealth, TextProvider, TextResult
+from app.providers.base import (
+    ChatResponse,
+    ProviderHealth,
+    TextProvider,
+    TextResult,
+    ToolCall,
+)
 
 
 class OllamaTextProvider(TextProvider):
@@ -38,6 +45,30 @@ class OllamaTextProvider(TextProvider):
         if self._client is not None:
             return contextlib.nullcontext(self._client)
         return httpx.Client(timeout=self.timeout)
+
+    @staticmethod
+    def _sanitize(messages: list[dict]) -> list[dict]:
+        """Ollama formatına uyarlar: tool mesajında tool_call_id olmaz; tool_call
+        ``arguments`` bir OBJE olmalı (JSON string değil)."""
+        out: list[dict] = []
+        for message in messages:
+            item = dict(message)
+            item.pop("tool_call_id", None)
+            if item.get("tool_calls"):
+                fixed = []
+                for call in item["tool_calls"]:
+                    fn = dict(call.get("function") or {})
+                    args = fn.get("arguments")
+                    if isinstance(args, str):
+                        try:
+                            args = json.loads(args)
+                        except ValueError:
+                            args = {"_raw": args}
+                    fn["arguments"] = args if isinstance(args, dict) else {}
+                    fixed.append({"function": fn})
+                item["tool_calls"] = fixed
+            out.append(item)
+        return out
 
     def generate(
         self,
@@ -108,6 +139,51 @@ class OllamaTextProvider(TextProvider):
                 "Ollama boş yanıt döndürdü (düşünme bütçesi yetersiz olabilir)."
             )
         return TextResult(text=content, model=self.model, raw=data)
+
+    def chat(
+        self,
+        messages: list[dict],
+        *,
+        tools: list[dict] | None = None,
+        temperature: float = 0.4,
+    ) -> ChatResponse:
+        if not self.model:
+            raise ProviderNotConfigured("Ollama modeli tanımlı değil (OLLAMA_MODEL).")
+        payload: dict = {
+            "model": self.model,
+            "messages": self._sanitize(messages),
+            "stream": False,
+            "options": {"temperature": temperature, "num_ctx": self.num_ctx},
+        }
+        if tools:
+            payload["tools"] = tools
+        with self._client_ctx() as client:
+            try:
+                response = client.post(f"{self.base_url}/api/chat", json=payload)
+            except httpx.HTTPError as exc:
+                raise ProviderUnavailable(f"Ollama'ya ulaşılamadı: {exc}") from exc
+        if response.status_code != 200:
+            raise ProviderUnavailable(
+                f"Ollama hata döndürdü (HTTP {response.status_code}): {response.text[:200]}"
+            )
+        data = response.json()
+        message = data.get("message", {}) or {}
+        text = (message.get("content") or "").strip()
+        calls: list[ToolCall] = []
+        for i, call in enumerate(message.get("tool_calls") or []):
+            fn = call.get("function") or {}
+            args = fn.get("arguments")
+            if isinstance(args, str):
+                try:
+                    args = json.loads(args)
+                except ValueError:
+                    args = {"_raw": args}
+            if not isinstance(args, dict):
+                args = {}
+            calls.append(
+                ToolCall(id=str(call.get("id") or f"call_{i}"), name=fn.get("name") or "", arguments=args)
+            )
+        return ChatResponse(text=text, tool_calls=calls, raw=data)
 
     def health(self) -> ProviderHealth:
         configured = bool(self.model)

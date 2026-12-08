@@ -11,6 +11,7 @@ from app.models.approval import Approval, AuditLog, Version
 from app.models.brand import Brand, BrandAsset, BrandGuideline
 from app.models.brand_memory import BrandMemoryItem, BrandVoiceProfile
 from app.models.calendar import CalendarItem
+from app.models.chat import ChatMessage, ChatSession
 from app.models.decision import AgentDecision
 from app.models.design import Design
 from app.models.export_job import ExportJob
@@ -38,6 +39,8 @@ __all__ = [
     "BrandVoiceProfile",
     "CalendarItem",
     "Campaign",
+    "ChatMessage",
+    "ChatSession",
     "Design",
     "ExportJob",
     "MediaFile",
