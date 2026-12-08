@@ -6,8 +6,11 @@ import json
 from pathlib import Path
 
 import httpx
+import pytest
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
+from app.core.errors import AppError
 from app.schemas.brand import BrandCreate
 from app.schemas.project import ProjectCreate, TourCreate
 from app.services import approval as approval_service
@@ -74,7 +77,8 @@ def _design(session: Session, tmp_path: Path):
     return design
 
 
-def test_publish_via_upload_post(session: Session, tmp_path: Path) -> None:
+def test_publish_via_upload_post(session: Session, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(get_settings(), "publishing_enabled", True)
     design = _design(session, tmp_path)
     approval = approval_service.submit_for_approval(
         session, subject_type="design", subject_id=design.id
@@ -88,3 +92,16 @@ def test_publish_via_upload_post(session: Session, tmp_path: Path) -> None:
     assert result.state == "published"
     assert result.meta["publisher"] == "upload-post"
     assert result.meta["result"]["id"] == "up-img"
+
+
+def test_publishing_disabled_by_default(session: Session, tmp_path: Path) -> None:
+    design = _design(session, tmp_path)
+    approval = approval_service.submit_for_approval(
+        session, subject_type="design", subject_id=design.id
+    )
+    approval_service.decide(session, approval, approve=True)
+
+    with pytest.raises(AppError):
+        publishing.publish_approval(
+            session, approval, upload_post=_StubUploadPost(), storage=LocalStorage(tmp_path)
+        )

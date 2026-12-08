@@ -1,5 +1,11 @@
 # YAYIN (INSTAGRAM) KURULUMU — P8
 
+> ## ⛔ ÖNCE OKU — CANLI HESAP KORUMASI
+> **Erova Travel Instagram hesabı aktif kullanımda.** `PUBLISHING_ENABLED=false`
+> (varsayılan) iken yayın servisi **hata verir (403)** ve **hiçbir paylaşım/taslak**
+> yapılmaz. Bu bayrak **yalnızca kullanıcı açıkça "yayınla" dediğinde** ve bilinçli
+> olarak açılır. Ayrıntı: kök `AGENTS.md`.
+
 İki yol var. **Önerilen: Upload-Post** (Meta uygulaması/Page/app review **gerekmez**).
 Değerler yalnızca `.env`'e yazılır (sohbete **yazma**).
 

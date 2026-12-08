@@ -91,6 +91,7 @@ def _design(session: Session, tmp_path: Path):
 
 def test_publish_approval_success(session: Session, tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(get_settings(), "public_media_base_url", "https://tunnel.example")
+    monkeypatch.setattr(get_settings(), "publishing_enabled", True)
     design = _design(session, tmp_path)
     approval = approval_service.submit_for_approval(
         session, subject_type="design", subject_id=design.id
@@ -106,6 +107,7 @@ def test_publish_approval_failure_marks_failed(
     session: Session, tmp_path: Path, monkeypatch
 ) -> None:
     monkeypatch.setattr(get_settings(), "public_media_base_url", "https://tunnel.example")
+    monkeypatch.setattr(get_settings(), "publishing_enabled", True)
     design = _design(session, tmp_path)
     approval = approval_service.submit_for_approval(
         session, subject_type="design", subject_id=design.id

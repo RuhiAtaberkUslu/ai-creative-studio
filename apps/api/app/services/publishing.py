@@ -100,6 +100,12 @@ def publish_approval(
     storage=None,
 ) -> Approval:
     settings = get_settings()
+    if not settings.publishing_enabled:
+        raise AppError(
+            "Yayın devre dışı (PUBLISHING_ENABLED=false). Onaysız hiçbir paylaşım/taslak yapılmaz.",
+            status_code=403,
+            code="publishing_disabled",
+        )
     storage = storage or get_storage()
     info = _resolve(db, approval.subject_type, approval.subject_id)
     if info is None:
@@ -173,6 +179,8 @@ def publish_approval(
 
 def publish_due(db: Session, *, limit: int = 20) -> int:
     """Zamanı gelmiş (scheduled_at <= now) onaylı içerikleri yayınlar."""
+    if not get_settings().publishing_enabled:
+        return 0
     now = _utcnow()
     rows = db.execute(
         select(Approval).where(

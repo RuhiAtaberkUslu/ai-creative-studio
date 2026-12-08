@@ -102,6 +102,11 @@ class Settings(BaseSettings):
     upload_post_user: str = ""        # panelde belirlediğin profil adı
     upload_post_base_url: str = "https://api.upload-post.com"
 
+    # --- Yayın ANA ANAHTARI (varsayılan KAPALI) ---
+    # Erova IG hesabı canlı kullanımda: hiçbir paylaşım/taslak yapılmaz.
+    # Bu bayrak açıkça açılmadıkça yayın servisi hata verir.
+    publishing_enabled: bool = False
+
     @property
     def is_development(self) -> bool:
         return self.app_env == "development"

@@ -1,0 +1,25 @@
+# AGENTS.md — Proje Kuralları
+
+## ⛔ KESİN YASAK: Canlı sosyal medya paylaşımı
+**Erova Travel Instagram hesabı AKTİF KULLANIMDAKİ gerçek bir hesaptır.**
+
+- **Hiçbir içerik paylaşılmayacak**, **taslağa (draft) bile alınmayacak**, Instagram /
+  Meta / Upload-Post üzerinden **hiçbir yazma çağrısı yapılmayacak.**
+- Meta Graph API `POST /{ig}/media` (container) ve `POST /{ig}/media_publish`, ve
+  Upload-Post `POST /api/upload*` uçları **çağrılmaz** — ne otomatik, ne test, ne
+  "deneme", ne pilot.
+- Yayınla ilgili **kod yazılabilir/incelenebilir**, ancak **çalıştırılmaz**; hiçbir
+  gerçek harici çağrı yapılmaz.
+- Bu kural, kullanıcı **açıkça ve bilinçli olarak** "şu içeriği yayınla" diyene kadar
+  geçerlidir. "Hazır", "devam", "test et", "hazır mısın" gibi **genel ifadeler bu kuralı
+  kaldırmaz.**
+
+**Teknik zorlama:** `PUBLISHING_ENABLED=false` (varsayılan). Bu bayrak açık değilken
+yayın servisi (`app/services/publishing.py`) **hata verir** ve hiçbir yazma çağrısı
+yapılmaz. Zamanlayıcı görevi (`publish_due`) de bu bayrağa bağlıdır.
+
+## Diğer ilkeler
+- **Uydurma veri/rakam yok**; doğrulanmayan her değer «doğrulanmalı» kalır.
+- Sağlayıcı anahtarları yalnızca `.env`/kasa; **kodda/DB'de düz metin anahtar olmaz**.
+- Sunucuya kurulum yalnızca **açık onayla**; başka sitelere/dosyalara dokunulmaz.
+- Her parça: test + gerçek doğrulama + commit; çalışan özellikler bozulmaz.

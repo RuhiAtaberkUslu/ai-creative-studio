@@ -63,7 +63,7 @@ ortam/kasada · sağlayıcı seçimi yöneticide · ücretli test yalnızca aç�
 ### Track 3 — Yayın (P8)
 | ID | İş | Boyut | Bağımlılık | Not |
 |---|---|---|---|---|
-| P8a | **Meta Graph API** yayın servisi (container → publish) | L | P4 | Erova hesabı + token gerekir |
+| P8a | **Meta Graph API** yayın servisi (container → publish) | L | P4 | ⛔ **KAPALI** — Erova IG canlı; `PUBLISHING_ENABLED=false`. Yalnızca açık onayla. (Upload-Post yolu hazır, o da kapalı.) |
 | P8b | **Herkese açık medya depolama** (imzalı/güvenli URL) | M | S3/benzeri | Seçim gerekli |
 | P8c | **Zamanlayıcı** (Celery beat; scheduled → publish) | M | P8a | Onaylıysa yayın |
 | P8d | Kota/hata yönetimi + düz dilde durum | M | P8a | |
