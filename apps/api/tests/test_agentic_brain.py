@@ -139,3 +139,37 @@ def test_strategy_api(client, project) -> None:
     assert r2.status_code == 200
     assert r2.json()["autonomy"] == "L1"
     assert r2.json()["cadence"] == {"per_week": {"reel": 3}}
+
+
+def test_reflect_keeps_valid_and_rejects_invalid() -> None:
+    import datetime as _dt
+    import json
+    import types
+
+    from app.agent import planner
+    from app.schemas.agent import AgentPlan, PlanTask
+
+    plan = AgentPlan(
+        diagnosis="d", summary="s",
+        tasks=[PlanTask(kind="poster", format="4:5", scheduled_for=_dt.date.today().isoformat())],
+    )
+
+    class _Same:
+        def generate(self, prompt, *, system=None, temperature=0.0, json_format=False):  # noqa: ANN001
+            return types.SimpleNamespace(text=json.dumps(plan.model_dump(mode="json")))
+
+    out = planner.reflect(
+        _Same(), plan_obj=plan, signals_text="", valid_tour_ids=set(),
+        max_items=6, today=_dt.date.today(), horizon_days=7,
+    )
+    assert len(out.tasks) == 1
+
+    class _Bad:
+        def generate(self, prompt, *, system=None, temperature=0.0, json_format=False):  # noqa: ANN001
+            return types.SimpleNamespace(text="bu json değil")
+
+    out2 = planner.reflect(
+        _Bad(), plan_obj=plan, signals_text="", valid_tour_ids=set(),
+        max_items=6, today=_dt.date.today(), horizon_days=7,
+    )
+    assert out2 is plan  # hatalı denetim → orijinal korunur

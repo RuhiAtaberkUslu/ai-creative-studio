@@ -152,3 +152,64 @@ def plan(
             code="agent_invalid_plan",
         )
     return plan_obj
+
+
+def build_review_prompt(
+    *,
+    plan_json: str,
+    signals_text: str,
+    max_items: int,
+    horizon_days: int,
+    today: str,
+) -> tuple[str, str]:
+    system = (
+        "Sen bir turizm içerik planı DENETÇİSİsin. Verilen planı gerçek sinyallere göre denetle. "
+        "Yanıtı SADECE geçerli JSON olarak ver."
+    )
+    user = (
+        f"BUGÜN: {today} (önümüzdeki {horizon_days} gün)\n\n"
+        f"SİNYALLER (gerçek durum):\n{signals_text or '(yok)'}\n\n"
+        f"MEVCUT PLAN (JSON):\n{plan_json}\n\n"
+        "GÖREV: Bu planı denetle. Şunları ara: gerçek dışı tur/fiyat/tarih, ufuk dışı tarih, "
+        f"çakışan/tutarsız görev, gereksiz tekrar, boş kalan önemli gün. Görev sayısı 1..{max_items} olmalı.\n"
+        "- Plan iyiyse AYNI planı HİÇ değiştirmeden döndür.\n"
+        "- Sorun varsa düzeltilmiş planı ver.\n"
+        "- diagnosis ve her göreve rationale ekle. Uydurma bilgi yok.\n\n"
+        "ÇIKTI ŞEKLİ (TAM bu yapı, tek JSON nesnesi):\n"
+        '{"diagnosis": "...", "summary": "...", "tasks": [{"kind": "...", "tour_id": null, '
+        '"format": "4:5", "scheduled_for": "YYYY-AA-GG", "note": "...", "rationale": "..."}]}\n\n'
+        "SADECE JSON döndür."
+    )
+    return system, user
+
+
+def reflect(
+    provider: TextProvider,
+    *,
+    plan_obj: AgentPlan,
+    signals_text: str,
+    valid_tour_ids: set[uuid.UUID],
+    max_items: int,
+    today: _dt.date,
+    horizon_days: int,
+) -> AgentPlan:
+    """Planı bir kez denetler; geçerli iyileştirme dönerse onu, yoksa orijinali döndürür."""
+    system, user = build_review_prompt(
+        plan_json=json.dumps(plan_obj.model_dump(mode="json"), ensure_ascii=False),
+        signals_text=signals_text,
+        max_items=max_items,
+        horizon_days=horizon_days,
+        today=today.isoformat(),
+    )
+    try:
+        result = provider.generate(user, system=system, temperature=0.2, json_format=True)
+        candidate = AgentPlan.model_validate(extract_json(result.text))
+    except Exception:  # noqa: BLE001 - denetim başarısızsa orijinali koru
+        return plan_obj
+    errors = validate_plan(
+        candidate, valid_tour_ids=valid_tour_ids, max_items=max_items,
+        today=today, horizon_days=horizon_days,
+    )
+    if errors or not candidate.tasks:
+        return plan_obj
+    return candidate

@@ -312,7 +312,7 @@ def respond(
     _store_message(db, session, role="user", content=text)
 
     provider = _resolve_provider(db, session, provider)
-    tools = tools_registry.schemas()
+    tools = tools_registry.schemas_for(tools_registry.route(text))
 
     llm: list[dict] = [{"role": "system", "content": _system_prompt(db, session)}]
     for message in list_messages(db, session.id):

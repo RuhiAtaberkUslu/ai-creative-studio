@@ -179,6 +179,12 @@ def signals_to_text(signals: dict) -> str:
             lines.append(f"  En iyi: {best.get('interactions')} etkileşim ({best.get('platform')}).")
         if worst and worst is not best:
             lines.append(f"  En zayıf: {worst.get('interactions')} etkileşim ({worst.get('platform')}).")
+        posts = perf.get("posts") or []
+        if posts:
+            top = "; ".join(
+                f"{p.get('platform')}: {p.get('interactions')} etkileşim" for p in posts[:3]
+            )
+            lines.append(f"  Ne iyi gitti (öğrenilen): {top}.")
     else:
         lines.append("- Performans: henüz yayınlanmış içerik verisi yok.")
     cal = signals.get("calendar") or {}

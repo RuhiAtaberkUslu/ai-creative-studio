@@ -32,6 +32,30 @@ def _subject_ids(db: Session, project_id: uuid.UUID | None) -> list[uuid.UUID]:
     return designs + videos
 
 
+def _resolve_tour(db: Session, project_id: uuid.UUID | None, args: dict):
+    """Tur'u id VEYA isimle bulur (model çoğu zaman adı verir)."""
+    from app.models.project import Tour
+
+    raw = args.get("tour_id") or args.get("tour")
+    if not raw:
+        return None
+    value = str(raw).strip()
+    try:
+        tour = db.get(Tour, uuid.UUID(value))
+        if tour is not None:
+            return tour
+    except (ValueError, AttributeError, TypeError):
+        pass
+    if project_id:
+        rows = db.execute(select(Tour).where(Tour.project_id == project_id)).scalars().all()
+        low = value.lower()
+        for tour in rows:
+            name = (tour.name or "").lower()
+            if name and (low in name or name in low):
+                return tour
+    return None
+
+
 def _pending_approvals(db: Session, project_id: uuid.UUID | None) -> list[Approval]:
     ids = _subject_ids(db, project_id)
     if not ids:
@@ -307,15 +331,9 @@ def list_tours(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
 
 
 def get_tour(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
-    from app.models.project import Tour
-
-    not_found = {"summary": "Tur bulunamadı.", "card": None}
-    tour_id = args.get("tour_id")
-    if not tour_id:
-        return not_found
-    tour = db.get(Tour, uuid.UUID(str(tour_id)))
+    tour = _resolve_tour(db, project_id, args)
     if tour is None:
-        return not_found
+        return {"summary": "Tur bulunamadı (ad veya id verin).", "card": None}
     detail = {
         "id": str(tour.id), "name": tour.name, "destination": tour.destination,
         "start_date": tour.start_date.isoformat() if tour.start_date else None,
@@ -461,7 +479,7 @@ def get_brand_profile(db: Session, project_id: uuid.UUID | None, args: dict) -> 
 
 def generate_design(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
     from app.agent import tools as agent_tools
-    from app.models.project import Project, Tour
+    from app.models.project import Project
     from app.services import approval as approval_service
     from app.services.design import render_design
     from app.services.qc import evaluate_design
@@ -470,7 +488,7 @@ def generate_design(db: Session, project_id: uuid.UUID | None, args: dict) -> di
     project = db.get(Project, project_id) if project_id else None
     if project is None:
         return {"summary": "Proje yok.", "card": None}
-    tour = db.get(Tour, uuid.UUID(str(args["tour_id"]))) if args.get("tour_id") else None
+    tour = _resolve_tour(db, project_id, args)
     storage = get_storage()
     template = agent_tools.select_template(db, project)
     hero = agent_tools.project_hero(db, storage, project.id)
@@ -552,10 +570,9 @@ def generate_image(db: Session, project_id: uuid.UUID | None, args: dict) -> dic
 def generate_caption(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
     import types
 
-    from app.models.project import Tour
     from app.services.caption import build_caption
 
-    tour = db.get(Tour, uuid.UUID(str(args["tour_id"]))) if args.get("tour_id") else None
+    tour = _resolve_tour(db, project_id, args)
     campaign = types.SimpleNamespace(name=(tour.name if tour else "Kampanya"))
     text = build_caption(tour, campaign)
     return {
@@ -567,13 +584,13 @@ def generate_caption(db: Session, project_id: uuid.UUID | None, args: dict) -> d
 
 def make_reel(db: Session, project_id: uuid.UUID | None, args: dict) -> dict:
     from app.agent.orchestrator import _render_reel_video
-    from app.models.project import Project, Tour
+    from app.models.project import Project
     from app.services import approval as approval_service
 
     project = db.get(Project, project_id) if project_id else None
     if project is None:
         return {"summary": "Proje yok.", "card": None}
-    tour = db.get(Tour, uuid.UUID(str(args["tour_id"]))) if args.get("tour_id") else None
+    tour = _resolve_tour(db, project_id, args)
     video = _render_reel_video(
         db, project, tour, generate_scenes=bool(args.get("generate_scenes", True))
     )
@@ -1126,8 +1143,11 @@ TOOLS: dict[str, dict] = {
         "desc": "Bir turun tüm detayını verir (dahil/hariç, program, fiyat).",
         "params": {
             "type": "object",
-            "properties": {"tour_id": {"type": "string"}},
-            "required": ["tour_id"],
+            "properties": {
+                "tour_id": {"type": "string"},
+                "tour": {"type": "string", "description": "Tur adı (id bilinmiyorsa)"},
+            },
+            "required": [],
         },
         "handler": get_tour,
     },
@@ -1178,6 +1198,7 @@ TOOLS: dict[str, dict] = {
             "type": "object",
             "properties": {
                 "tour_id": {"type": "string"},
+                "tour": {"type": "string", "description": "Tur adı (id bilinmiyorsa)"},
                 "format": {"type": "string", "enum": ["4:5", "1:1", "9:16", "16:9"]},
                 "kind": {"type": "string", "enum": ["poster", "story", "ad"]},
             },
@@ -1225,7 +1246,10 @@ TOOLS: dict[str, dict] = {
         "desc": "Bir tur için gönderi metni (caption) üretir.",
         "params": {
             "type": "object",
-            "properties": {"tour_id": {"type": "string"}},
+            "properties": {
+                "tour_id": {"type": "string"},
+                "tour": {"type": "string", "description": "Tur adı"},
+            },
             "required": [],
         },
         "handler": generate_caption,
@@ -1236,6 +1260,7 @@ TOOLS: dict[str, dict] = {
             "type": "object",
             "properties": {
                 "tour_id": {"type": "string"},
+                "tour": {"type": "string", "description": "Tur adı"},
                 "generate_scenes": {"type": "boolean", "description": "Sahne başına AI görsel (yavaş)"},
             },
             "required": [],
@@ -1444,6 +1469,72 @@ LIVE_CARD_TOOLS: dict[str, str] = {
     "holidays": "upcoming_holidays",
     "plan": "plan_card",
 }
+
+
+# --- araç yönlendirici (niyete göre ilgili araçları seç) ---
+
+_CORE_TOOLS = [
+    "get_status_brief", "list_pending_approvals", "get_calendar",
+    "create_plan", "upcoming_holidays", "list_tours", "list_recent_decisions",
+]
+
+_TOOL_GROUPS: dict[str, list[str]] = {
+    "calendar": ["add_calendar_item", "reschedule_item", "delete_calendar_item"],
+    "approvals": [
+        "list_approvals", "approve_contents", "reject_content",
+        "request_revision", "schedule_approval", "publish_approval",
+    ],
+    "generate": [
+        "generate_design", "generate_image", "generate_caption",
+        "make_reel", "regenerate_design",
+    ],
+    "metrics": ["get_metrics", "refresh_metrics"],
+    "brand": ["get_brand_profile", "set_brand_voice", "set_strategy", "remember"],
+    "meeting": ["meeting_agenda", "meeting_notes", "briefing"],
+    "requests": ["open_request", "list_requests"],
+    "plan": ["plan_card", "remove_plan_task", "run_director"],
+    "admin": ["recent_activity", "list_jobs"],
+    "assets": ["list_designs", "list_videos"],
+    "tours": ["get_tour", "create_tour", "update_tour"],
+}
+
+_KEYWORDS: dict[str, list[str]] = {
+    "calendar": ["takvim", "planla", "tarih", "story", "hikaye", "ekle", "sil", "ertele", "boş gün", "gün"],
+    "approvals": ["onay", "onayla", "reddet", "revizyon", "değiştir", "yayın", "zamanla", "bekleyen", "itiraz"],
+    "generate": ["üret", "tasarım", "görsel", "reel", "video", "caption", "metin", "afiş", "poster", "oluştur", "hazırla"],
+    "metrics": ["metrik", "performans", "istatistik", "etkileşim", "erişim", "beğeni", "görüntüleme", "rapor", "analiz"],
+    "brand": ["marka", "ton", "ses", "strateji", "otonomi", "kadans", "not", "hafıza", "unutma", "hatırla", "kural"],
+    "meeting": ["toplantı", "gündem", "briefing", "brief", "özet", "karar", "değerlendirme"],
+    "requests": ["istek", "talep"],
+    "plan": ["plan", "içerik planı", "direktör"],
+    "admin": ["işlem", "aktivite", "log", "geçmiş", "job", "kuyruk"],
+    "assets": ["tasarımlar", "videolar", "kütüphane", "liste"],
+    "tours": ["tur", "turlar", "fiyat", "destinasyon"],
+}
+
+
+def route(text: str) -> list[str]:
+    """Kullanıcı mesajına göre ilgili araçları seçer (çekirdek + eşleşen gruplar)."""
+    lowered = (text or "").lower()
+    selected = list(_CORE_TOOLS)
+    matched = False
+    for group, keywords in _KEYWORDS.items():
+        if any(k in lowered for k in keywords):
+            matched = True
+            selected.extend(_TOOL_GROUPS[group])
+    if not matched:
+        for group in ("approvals", "generate", "metrics", "requests"):
+            selected.extend(_TOOL_GROUPS[group])
+    out: list[str] = []
+    for name in selected:
+        if name in TOOLS and name not in out:
+            out.append(name)
+    return out
+
+
+def schemas_for(names: list[str]) -> list[dict]:
+    wanted = set(names)
+    return [s for s in schemas() if s["function"]["name"] in wanted]
 
 
 def schemas() -> list[dict]:

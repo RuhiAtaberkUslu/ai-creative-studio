@@ -6,6 +6,7 @@ değerlendirme (EVALUATE) sonraki parçalarda eklenir.
 
 from __future__ import annotations
 
+import datetime as _dt
 import uuid
 
 from sqlalchemy import select
@@ -94,13 +95,26 @@ def plan_run(
             max_items=max_items, horizon_days=horizon_days,
             signals_text=perception.signals_to_text(signals),
         )
+        reflected = False
+        changed = False
+        if settings.agent_reflection_enabled:
+            before = plan_obj.model_dump(mode="json")
+            plan_obj = planner.reflect(
+                provider, plan_obj=plan_obj,
+                signals_text=perception.signals_to_text(signals),
+                valid_tour_ids={uuid.UUID(str(t["id"])) for t in tours},
+                max_items=max_items, today=_dt.date.today(), horizon_days=horizon_days,
+            )
+            reflected = True
+            changed = plan_obj.model_dump(mode="json") != before
         run.plan = plan_obj.model_dump(mode="json")
         run.status = "planned"
         run.error = None
         run.steps = (run.steps or []) + [
             {
                 "step": "plan", "status": "ok", "tasks": len(plan_obj.tasks),
-                "provider": provider.name,
+                "provider": provider.name, "reflection": reflected,
+                "reflection_changed": changed,
                 "diagnosis": (plan_obj.diagnosis or "")[:280],
             }
         ]

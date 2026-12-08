@@ -169,3 +169,27 @@ def test_briefing_text(session: Session, project, monkeypatch) -> None:
     r = tools_registry.execute(session, project.id, "briefing", {"days": 14})
     assert r["card"]["type"] == "text"
     assert "Erova" in r["card"]["text"]
+
+
+def test_tool_router_selects_relevant() -> None:
+    assert "generate_design" in tools_registry.route("Kars için bir tasarım üret")
+    assert "meeting_agenda" in tools_registry.route("Bu hafta toplantı yapalım, gündem hazırla")
+    assert "approve_contents" in tools_registry.route("Onay bekleyenleri onayla")
+    assert "get_calendar" in tools_registry.route("takvimde bu hafta ne var")
+    # çekirdek her zaman var
+    assert "get_status_brief" in tools_registry.route("merhaba")
+    # tüm araçları değil, bir alt küme verir
+    assert len(tools_registry.route("merhaba")) < 25
+    s = tools_registry.schemas_for(tools_registry.route("tasarım üret"))
+    assert any(x["function"]["name"] == "generate_design" for x in s)
+    assert len(s) < 42
+
+
+def test_resolve_tour_by_name(session: Session, project) -> None:
+    tour = Tour(project_id=project.id, name="Kars-Erzurum Doğu Ekspresi Turu")
+    session.add(tour)
+    session.commit()
+    found = tools_registry._resolve_tour(session, project.id, {"tour": "Kars-Erzurum"})
+    assert found is not None and found.id == tour.id
+    # geçersiz/olmayan girdi hata fırlatmaz, None döner
+    assert tools_registry._resolve_tour(session, project.id, {"tour_id": "not-a-uuid"}) is None
